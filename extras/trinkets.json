@@ -1,0 +1,301 @@
+{
+  "reference": {
+    "name": "Hütte (Base_House)",
+    "world": [
+      -15.1,
+      -18.1,
+      0.7
+    ]
+  },
+  "north": "+Z",
+  "trinkets": [
+    {
+      "id": "ActorRelic_StaminaBar",
+      "name_de": "Spielzeugflugzeug",
+      "name_en": "Toy Plane",
+      "bonus_de": "Erhöht Dauer und Regeneration der Ausdauer.",
+      "bonus_en": "Increases Stamina duration and recovery.",
+      "world": [
+        7.3,
+        -8.0,
+        21.3
+      ],
+      "bearing_deg": 47,
+      "compass": "NO",
+      "distance_m": 30,
+      "height_m": 10
+    },
+    {
+      "id": "ActorRelic_Cleave",
+      "name_de": "Bap Boy",
+      "name_en": "Bap Boy",
+      "bonus_de": "Beim Verschrotten wird zusätzlich Müll in der Nähe zerlegt.",
+      "bonus_en": "Scrapping breaks additional nearby trash.",
+      "world": [
+        -0.4,
+        4.8,
+        35.3
+      ],
+      "bearing_deg": 23,
+      "compass": "NNO",
+      "distance_m": 38,
+      "height_m": 23
+    },
+    {
+      "id": "ActorRelic_PressSpeed1",
+      "name_de": "Bippo-Feuerzeug",
+      "name_en": "Bippo Lighter",
+      "bonus_de": "Die Schrottpresse nimmt {0} Schrott auf und erzeugt {1} Müllwürfel.",
+      "bonus_en": "Scrap Press takes {0} scraps and produces {1} trash cubes.",
+      "world": [
+        -49.2,
+        -16.1,
+        20.5
+      ],
+      "bearing_deg": 300,
+      "compass": "WNW",
+      "distance_m": 39,
+      "height_m": 2
+    },
+    {
+      "id": "ActorRelic_Speed",
+      "name_de": "Sammelfigur",
+      "name_en": "Figurine",
+      "bonus_de": "Bewegt sich schneller.",
+      "bonus_en": "Moves faster.",
+      "world": [
+        -48.8,
+        -7.2,
+        -47.3
+      ],
+      "bearing_deg": 215,
+      "compass": "SW",
+      "distance_m": 59,
+      "height_m": 11
+    },
+    {
+      "id": "ActorRelic_OxygenBar",
+      "name_de": "Zeichentrick-Kassette",
+      "name_en": "Cartoon Tape",
+      "bonus_de": "Fügt eine Batterie hinzu.",
+      "bonus_en": "Adds one Battery.",
+      "world": [
+        -27.4,
+        5.0,
+        60.8
+      ],
+      "bearing_deg": 348,
+      "compass": "NNW",
+      "distance_m": 61,
+      "height_m": 23
+    },
+    {
+      "id": "ActorRelic_CompactBot",
+      "name_de": "Bowlingkegel",
+      "name_en": "Bowling Pin",
+      "bonus_de": "Baut einen Roboter, der Schrott zu Müllwürfeln verdichtet.",
+      "bonus_en": "Builds a robot that compacts scrap into trash cubes.",
+      "world": [
+        -47.3,
+        -18.8,
+        -83.3
+      ],
+      "bearing_deg": 201,
+      "compass": "SSW",
+      "distance_m": 90,
+      "height_m": -1
+    },
+    {
+      "id": "ActorRelic_ChargeLink",
+      "name_de": "Klapphandy",
+      "name_en": "Flip Phone",
+      "bonus_de": "Wenn du einen Roboter auflädst, werden auch Roboter in der Nähe mit leerer Batterie aufgeladen.",
+      "bonus_en": "Recharging a robot also recharges nearby robots with an empty Battery.",
+      "world": [
+        49.5,
+        -8.6,
+        68.6
+      ],
+      "bearing_deg": 44,
+      "compass": "NO",
+      "distance_m": 94,
+      "height_m": 10
+    },
+    {
+      "id": "ActorRelic_TrashCubeCarry",
+      "name_de": "Pflanze im Stiefel",
+      "name_en": "Plant in a Boot",
+      "bonus_de": "Verdoppelt deine Kapazität für Müllwürfel.",
+      "bonus_en": "Doubles your trash cube capacity.",
+      "world": [
+        -4.4,
+        -3.9,
+        94.4
+      ],
+      "bearing_deg": 6,
+      "compass": "N",
+      "distance_m": 94,
+      "height_m": 14
+    },
+    {
+      "id": "ActorRelic_HopperBacklog",
+      "name_de": "Zauberwürfel",
+      "name_en": "Puzzle Cube",
+      "bonus_de": "Die Batterie jedes Roboters hält 120 Sekunden länger.",
+      "bonus_en": "Every robot's Battery lasts 120 seconds longer.",
+      "world": [
+        -109.8,
+        -31.7,
+        30.8
+      ],
+      "bearing_deg": 288,
+      "compass": "WNW",
+      "distance_m": 99,
+      "height_m": -14
+    },
+    {
+      "id": "ActorRelic_ScrapBot",
+      "name_de": "Boxhandschuhe",
+      "name_en": "Boxing Gloves",
+      "bonus_de": "Baut einen Roboter, der Müll zu Schrott zerlegt.",
+      "bonus_en": "Builds a robot that breaks trash into scrap.",
+      "world": [
+        61.8,
+        -17.9,
+        -62.9
+      ],
+      "bearing_deg": 130,
+      "compass": "SO",
+      "distance_m": 100,
+      "height_m": 0
+    },
+    {
+      "id": "ActorRelic_PowerHauler",
+      "name_de": "Gartenzwerg",
+      "name_en": "Garden Gnome",
+      "bonus_de": "Baut einen Roboter, der Müllwürfel zur Energiepresse bringt.",
+      "bonus_en": "Builds a robot that carries trash cubes to the Power Press.",
+      "world": [
+        -83.9,
+        -13.8,
+        90.2
+      ],
+      "bearing_deg": 322,
+      "compass": "NW",
+      "distance_m": 113,
+      "height_m": 4
+    },
+    {
+      "id": "ActorRelic_HaulerCarry",
+      "name_de": "Digitalkamera",
+      "name_en": "Digital Camera",
+      "bonus_de": "Schrott-Transporter tragen doppelt so viel Schrott.",
+      "bonus_en": "Scrap Haulers carry twice as much scrap.",
+      "world": [
+        -28.5,
+        23.1,
+        -112.2
+      ],
+      "bearing_deg": 187,
+      "compass": "S",
+      "distance_m": 114,
+      "height_m": 41
+    },
+    {
+      "id": "ActorRelic_PunchPerUpgrade",
+      "name_de": "Hai-Schlüsselanhänger",
+      "name_en": "Shark Keychain",
+      "bonus_de": "Schlägt für jedes Upgrade, das du besitzt, 2 % härter zu.",
+      "bonus_en": "Hits 2% harder for every upgrade you own.",
+      "world": [
+        -124.1,
+        -15.5,
+        -48.5
+      ],
+      "bearing_deg": 246,
+      "compass": "WSW",
+      "distance_m": 120,
+      "height_m": 3
+    },
+    {
+      "id": "ActorRelic_Hauler",
+      "name_de": "Fußball",
+      "name_en": "Soccer Ball",
+      "bonus_de": "Baut einen Roboter, der Schrott zur Schrottpresse bringt.",
+      "bonus_en": "Builds a robot that carries scrap to the Scrap Press.",
+      "world": [
+        75.1,
+        -8.7,
+        -91.3
+      ],
+      "bearing_deg": 136,
+      "compass": "SO",
+      "distance_m": 129,
+      "height_m": 9
+    },
+    {
+      "id": "ActorRelic_Cooldown",
+      "name_de": "Quietscheente",
+      "name_en": "Ducky",
+      "bonus_de": "Deine Fähigkeiten laden 5 Sekunden schneller auf.",
+      "bonus_en": "Your abilities recharge 5 seconds faster.",
+      "world": [
+        104.1,
+        -45.4,
+        49.2
+      ],
+      "bearing_deg": 68,
+      "compass": "ONO",
+      "distance_m": 129,
+      "height_m": -27
+    },
+    {
+      "id": "ActorRelic_PressSpeed2",
+      "name_de": "Ukulele",
+      "name_en": "Ukulele",
+      "bonus_de": "Die Schrottpresse nimmt {0} Schrott auf und erzeugt {1} Müllwürfel.",
+      "bonus_en": "Scrap Press takes {0} scraps and produces {1} trash cubes.",
+      "world": [
+        -66.8,
+        -24.2,
+        -119.7
+      ],
+      "bearing_deg": 203,
+      "compass": "SSW",
+      "distance_m": 131,
+      "height_m": -6
+    },
+    {
+      "id": "ActorRelic_ScrapBotPunchPerUpgrade",
+      "name_de": "Cooler Ast",
+      "name_en": "Cool Branch",
+      "bonus_de": "Schrottroboter schlagen für jedes Upgrade, das du besitzt, 2 % härter zu.",
+      "bonus_en": "Scrap Bots hit 2% harder for every upgrade you own.",
+      "world": [
+        1.5,
+        14.0,
+        -130.6
+      ],
+      "bearing_deg": 173,
+      "compass": "S",
+      "distance_m": 132,
+      "height_m": 32
+    },
+    {
+      "id": "ActorRelic_PowerHaulerCarry",
+      "name_de": "Mystische 8er-Kugel",
+      "name_en": "Mystic 8 Ball",
+      "bonus_de": "Würfel-Transporter tragen doppelt so viele Müllwürfel.",
+      "bonus_en": "Cube Haulers carry twice as many trash cubes.",
+      "world": [
+        -154.0,
+        -14.6,
+        35.6
+      ],
+      "bearing_deg": 284,
+      "compass": "WNW",
+      "distance_m": 143,
+      "height_m": 3
+    }
+  ]
+}

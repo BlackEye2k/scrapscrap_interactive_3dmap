@@ -1,0 +1,1190 @@
+<!DOCTYPE html>
+<!--
+  SCRAPSCRAP 3D map
+  Copyright (C) 2026 Andreas Borkenhagen
+  SPDX-License-Identifier: GPL-3.0-or-later
+-->
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SCRAPSCRAP – 3D-Karte</title>
+<style>
+  :root {
+    --ink: #1d1d1f;
+    --muted: #666;
+    --panel: rgba(255, 255, 255, 0.97);
+    --rule: #dcdcdc;
+    --trinket: #ffd21f;
+    --puzzles: #8e44ad;
+    --safes: #129c8a;
+    --cranes: #e67e22;
+    --base: #6c7a89;
+    --spawn: #d62728;
+    --access-free: #3ddc5a;
+    --access-covered: #ffcc1a;
+    --access-buried: #ff3b30;
+  }
+  html, body { margin: 0; height: 100%; overflow: hidden; }
+  body { font: 13px/1.35 "Segoe UI", system-ui, sans-serif; color: var(--ink); background: #dfe8ef; }
+  #scene { position: fixed; inset: 0; }
+  #labels { position: fixed; inset: 0; pointer-events: none; z-index: 1; }
+  .panel, .view-buttons, #compass, #right { z-index: 2; } /* map labels must not cover the UI */
+
+  /* Side panel */
+  .panel {
+    position: fixed; top: 12px; left: 12px; width: 316px; max-height: calc(100% - 24px); overflow: auto;
+    background: var(--panel); border-radius: 10px; box-shadow: 0 2px 14px rgba(0, 0, 0, 0.18); padding: 12px 14px;
+  }
+  .panel header { display: flex; align-items: center; justify-content: space-between; }
+  .panel h1 { font-size: 16px; margin: 0; letter-spacing: 0.02em; }
+  .panel h2 { font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); margin: 14px 0 6px; }
+  .panel h2.with-action { display: flex; align-items: center; justify-content: space-between; }
+  #reset-progress {
+    font: inherit; text-transform: none; letter-spacing: 0; font-size: 11px; color: var(--muted);
+    background: none; border: 1px solid #d5d9de; border-radius: 4px; padding: 1px 7px; cursor: pointer;
+  }
+  #reset-progress:hover { color: #c0392b; border-color: #c0392b; }
+  #reset-progress:disabled { opacity: 0.4; cursor: default; color: var(--muted); border-color: #d5d9de; }
+  .lang button { border: 1px solid var(--rule); background: #fff; padding: 2px 7px; font: inherit; font-size: 11px; cursor: pointer; }
+  .lang button:first-child { border-radius: 4px 0 0 4px; }
+  .lang button:last-child { border-radius: 0 4px 4px 0; border-left: none; }
+  .lang button.active { background: var(--ink); color: #fff; border-color: var(--ink); }
+  .swatch { width: 10px; height: 10px; border-radius: 50%; border: 1px solid rgba(0, 0, 0, 0.5); flex: none; }
+  .toggles label { display: flex; align-items: center; gap: 7px; padding: 2px 0; cursor: pointer; }
+
+  /* Category sections: head row (layer eye toggle, expand) and an item list with "found" checkboxes */
+  .cat { border-top: 1px solid var(--rule); }
+  .cat:last-of-type { border-bottom: 1px solid var(--rule); }
+  .cat-head { display: flex; align-items: center; gap: 7px; padding: 5px 0; }
+  /* Layer toggle: open eye = shown, struck-through eye = hidden */
+  .eye {
+    flex: none; width: 20px; height: 20px; border: none; padding: 0; cursor: pointer; border-radius: 4px;
+    background: center / 16px no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%231d2733' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12Z'/%3E%3Ccircle cx='12' cy='12' r='3'/%3E%3C/svg%3E");
+  }
+  .eye.off {
+    opacity: 0.45;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%231d2733' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12Z'/%3E%3Ccircle cx='12' cy='12' r='3'/%3E%3Cpath d='M3 3l18 18'/%3E%3C/svg%3E");
+  }
+  .eye:hover { background-color: #eef2f6; }
+  .cat-head .expand {
+    display: flex; align-items: center; gap: 7px; flex: 1; min-width: 0; border: none; background: none;
+    font: inherit; font-weight: 600; color: inherit; padding: 0; cursor: pointer; text-align: left;
+  }
+  .cat-head .count { margin-left: auto; color: var(--muted); font-weight: 400; font-size: 12px; font-variant-numeric: tabular-nums; }
+  .cat-head .chevron { width: 10px; color: var(--muted); transition: transform 0.15s; }
+  .cat.open .chevron { transform: rotate(90deg); }
+  .cat.off .cat-head .expand { color: var(--muted); }
+  .item-list { list-style: none; margin: 0 0 6px; padding: 0; }
+  .cat:not(.open) .item-list { display: none; }
+  .item-list li { display: flex; align-items: center; gap: 2px; }
+  .item-list input { margin: 0 2px 0 0; flex: none; cursor: pointer; }
+  .item-list button {
+    display: flex; align-items: center; gap: 7px; flex: 1; min-width: 0; text-align: left; border: none; background: none;
+    font: inherit; padding: 3px 4px; border-radius: 4px; cursor: pointer; color: inherit;
+  }
+  .item-list button:hover, .item-list button.selected { background: #eef2f6; }
+  .item-list .bonus-icons { flex: none; width: 34px; white-space: nowrap; font-size: 13px; line-height: 1; letter-spacing: -1px; }
+  .cat-head .reward { color: var(--muted); font-weight: 400; font-size: 11px; white-space: nowrap; }
+  .item-list .bonus-icons .plus { color: #1f9d3a; font-weight: 900; margin-right: 1px; }
+  .item-list .num { width: 18px; text-align: right; font-weight: 700; flex: none; }
+  .item-list .dot { width: 8px; height: 8px; margin: 0 5px; border-radius: 50%; flex: none; }
+  .item-list .label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .item-list .meta { margin-left: auto; color: var(--muted); white-space: nowrap; }
+  .item-list .found { color: var(--muted); }
+  .pin-toggle, .item-list button.pin-toggle { /* must beat the generic .item-list button rule */
+    flex: none; width: 18px; height: 20px; border: none; padding: 0; cursor: pointer; opacity: 0.22; border-radius: 0;
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 22'%3E%3Cpath d='M8 1a7 7 0 0 0-7 7c0 5 7 13 7 13s7-8 7-13a7 7 0 0 0-7-7Z' fill='%23e8202a' stroke='%23fff' stroke-width='1.5'/%3E%3Ccircle cx='8' cy='8' r='2.6' fill='%23fff'/%3E%3C/svg%3E") center / 12px no-repeat;
+  }
+  /* Scrap cubes toggle (three stacked cubes): per item in its row, for the whole category in the head row */
+  .cubes-toggle, .item-list button.cubes-toggle {
+    flex: none; width: 20px; height: 20px; border: none; padding: 0; cursor: pointer; opacity: 0.25; border-radius: 0;
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 22 20' fill='%239a6b45' stroke='%231d2733' stroke-width='1.5'%3E%3Crect x='1.5' y='10.5' width='8' height='8'/%3E%3Crect x='12.5' y='10.5' width='8' height='8'/%3E%3Crect x='7' y='1.5' width='8' height='8'/%3E%3C/svg%3E") center / 15px no-repeat;
+  }
+  .cubes-toggle:hover, .item-list button.cubes-toggle:hover { opacity: 0.6; background-color: transparent; }
+  .cubes-toggle.on, .item-list button.cubes-toggle.on { opacity: 1; }
+  .pin-toggle:hover, .item-list button.pin-toggle:hover { opacity: 0.6; background-color: transparent; }
+  .pin-toggle.on, .item-list button.pin-toggle.on { opacity: 1; }
+  #tip {
+    position: fixed; z-index: 3; max-width: 240px; padding: 6px 9px; border-radius: 6px; pointer-events: none;
+    background: var(--ink); color: #fff; font-size: 12px; box-shadow: 0 2px 10px rgba(0, 0, 0, 0.25);
+  }
+  #tip[hidden] { display: none; }
+  .item-list .found .label { text-decoration: line-through; }
+  .legend { display: flex; flex-direction: column; gap: 4px; margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--rule); color: var(--muted); }
+  /* Icon column of fixed width, every icon centred in it (map badges carry a negative margin for the map) */
+  .legend > div { display: grid; grid-template-columns: 26px 1fr; align-items: center; gap: 7px; }
+  .legend > div > :first-child { justify-self: center; margin: 0; }
+  .hint { color: var(--muted); font-size: 11px; margin: 10px 0 0; }
+  .version { color: var(--muted); font-size: 10px; margin: 4px 0 0; text-align: right; }
+
+  /* Reachability: a small traffic light (red, yellow, green; one lit) next to names while the view toggle is on */
+  .access {
+    display: none; flex-direction: column; gap: 1.5px; flex: none; padding: 2px; border-radius: 3px;
+    background: #16181b; box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.7);
+  }
+  .access i { width: 5px; height: 5px; border-radius: 50%; background: #3a3d42; }
+  .access.buried i:nth-child(1) { background: var(--access-buried); box-shadow: 0 0 3px var(--access-buried); }
+  .access.covered i:nth-child(2) { background: var(--access-covered); box-shadow: 0 0 3px var(--access-covered); }
+  .access.free i:nth-child(3) { background: var(--access-free); box-shadow: 0 0 3px var(--access-free); }
+  body.show-access .access, #info .access { display: inline-flex; }
+  .legend .access-key { display: none; }
+  body.show-access .legend .access-key { display: grid; }
+
+  /* View buttons and compass */
+  .view-buttons { position: fixed; top: 12px; right: 12px; display: flex; gap: 6px; }
+  .view-buttons button {
+    border: none; background: var(--panel); box-shadow: 0 2px 10px rgba(0, 0, 0, 0.18); border-radius: 6px;
+    padding: 6px 10px; font: inherit; cursor: pointer;
+  }
+  #compass {
+    position: fixed; top: 56px; right: 12px; width: 46px; height: 46px; border-radius: 50%;
+    background: var(--panel); box-shadow: 0 2px 10px rgba(0, 0, 0, 0.18); display: grid; place-items: center;
+    cursor: pointer; user-select: none;
+  }
+  #compass .needle { display: flex; flex-direction: column; align-items: center; font-weight: 700; font-size: 12px; line-height: 1; }
+  #compass .needle::before { content: ""; border: 6px solid transparent; border-bottom: 12px solid var(--spawn); border-top: none; margin-bottom: 1px; }
+
+  /* Map markers (CSS2D labels). The element's left-middle sits on the point; the badge is pulled back to centre on it. */
+  .marker { display: flex; align-items: center; gap: 4px; white-space: nowrap; pointer-events: auto; cursor: pointer; user-select: none; }
+  .badge {
+    width: 22px; height: 22px; margin-left: -11px; border-radius: 50%; border: 1.5px solid #111; box-sizing: border-box;
+    display: grid; place-items: center; font-weight: 700; font-size: 11px; background: #fff; flex: none;
+  }
+  .badge.elevated {
+    width: 26px; height: 24px; margin-left: -13px; border: none; border-radius: 0; padding-top: 6px; font-size: 10px;
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 26 24'%3E%3Cpath d='M13 1.5 24.5 22.5H1.5Z' fill='%23ffd21f' stroke='%23111' stroke-width='1.6' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat;
+  }
+  .badge.dot { width: 14px; height: 14px; margin-left: -7px; border: 2px solid #fff; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.55); }
+  .cat-puzzles .badge { background: var(--puzzles); }
+  .cat-cranes .badge { background: var(--cranes); }
+  .cat-safes .badge { background: var(--safes); }
+  .cat-base .badge { background: var(--base); }
+  .spawn .badge { width: 16px; height: 16px; margin-left: -8px; border-radius: 2px; background: var(--spawn); border: 2px solid #fff; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.55); }
+  .marker .name { background: rgba(255, 255, 255, 0.86); padding: 1px 5px; border-radius: 4px; font-size: 12px; line-height: 1.2; }
+  .marker .name small { display: block; font-size: 11px; color: #333; }
+  .spawn .name { font-weight: 700; }
+  .marker.selected .name { background: var(--ink); color: #fff; }
+  .marker.selected .name small { color: #ddd; }
+  body.hide-names .marker:not(.selected):not(.pinned) .name { display: none; }
+
+  /* Pinned markers (to-do): a pin above the badge and a pulsing ring around it */
+  .marker .badge { position: relative; }
+  .marker.pinned .badge::before {
+    content: ""; position: absolute; left: 50%; top: 50%; width: 34px; height: 34px; margin: -17px 0 0 -17px;
+    border-radius: 50%; border: 2px solid #e8202a; animation: pin-pulse 1.6s ease-out infinite;
+  }
+  .marker.pinned .badge::after {
+    content: ""; position: absolute; left: 50%; bottom: 100%; width: 16px; height: 22px; margin-left: -8px;
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 22'%3E%3Cpath d='M8 1a7 7 0 0 0-7 7c0 5 7 13 7 13s7-8 7-13a7 7 0 0 0-7-7Z' fill='%23e8202a' stroke='%23fff' stroke-width='1.5'/%3E%3Ccircle cx='8' cy='8' r='2.6' fill='%23fff'/%3E%3C/svg%3E") center / contain no-repeat;
+  }
+  .marker.pinned .name { box-shadow: 0 0 0 2px #e8202a; }
+  @keyframes pin-pulse { from { transform: scale(0.7); opacity: 1; } to { transform: scale(1.5); opacity: 0; } }
+
+  /* Right column: info card and collapsible cards (uplinks, trinket bonuses) */
+  #right {
+    position: fixed; top: 112px; right: 12px; bottom: 12px; width: 290px; overflow: auto;
+    display: flex; flex-direction: column; gap: 8px; pointer-events: none;
+  }
+  #right > * { pointer-events: auto; flex: none; }
+  .card { background: var(--panel); border-radius: 10px; box-shadow: 0 2px 14px rgba(0, 0, 0, 0.18); }
+  .card-head {
+    display: flex; align-items: center; width: 100%; border: none; background: none; font: inherit; font-weight: 700;
+    padding: 9px 14px; cursor: pointer; color: inherit; text-align: left;
+  }
+  .card-head .chevron { margin-left: auto; color: var(--muted); transition: transform 0.15s; }
+  .card.open .card-head .chevron { transform: rotate(90deg); }
+  .card-body { padding: 0 14px 12px; }
+  .card:not(.open) .card-body { display: none; }
+  .card .intro { color: var(--muted); font-size: 12px; margin: 0 0 8px; }
+  .uplink { display: flex; gap: 10px; padding: 6px 0; border-top: 1px solid var(--rule); }
+  .uplink .threshold { flex: none; width: 52px; text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .uplink .threshold small { display: block; font-weight: 400; color: var(--muted); font-size: 11px; }
+  .uplink .reward b { display: block; }
+  .uplink .reward span { color: var(--muted); font-size: 12px; }
+  .bonus-list { list-style: none; margin: 0; padding: 0; }
+  .bonus-list button {
+    display: flex; gap: 8px; width: 100%; border: none; background: none; font: inherit; color: inherit; text-align: left;
+    padding: 4px; border-radius: 4px; cursor: pointer;
+  }
+  .bonus-list button:hover { background: #eef2f6; }
+  .bonus-list .num { width: 18px; flex: none; text-align: right; font-weight: 700; }
+  .bonus-list .text b { display: block; }
+  .bonus-list .text span { font-size: 12px; color: #444; }
+  .bonus-list .found { color: var(--muted); }
+  .bonus-list .found b { text-decoration: line-through; }
+  .bonus-list .found .text span { color: var(--muted); }
+
+  /* Info card */
+  #info { position: relative; background: var(--panel); border-radius: 10px; box-shadow: 0 2px 14px rgba(0, 0, 0, 0.18); padding: 12px 14px; }
+  #info[hidden] { display: none; }
+  #info .kicker { font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+  #info h3 { margin: 2px 0 0; font-size: 16px; }
+  #info .alt { color: var(--muted); }
+  #info p { margin: 8px 0 0; }
+  #info .facts { margin-top: 8px; font-variant-numeric: tabular-nums; }
+  #info .reach { margin-top: 6px; display: flex; align-items: center; gap: 7px; }
+  .radius { display: flex; align-items: center; gap: 8px; padding: 4px 0 0; }
+  .radius input { flex: 1; min-width: 0; }
+  .radius output { width: 44px; text-align: right; font-variant-numeric: tabular-nums; }
+  .swatch-box { width: 12px; height: 12px; flex: none; border: 1px solid rgba(0, 0, 0, 0.35); }
+  .legend .surround-key { display: none; }
+  body.show-surroundings .legend .surround-key { display: grid; }
+  #info .veil-toggle {
+    margin-top: 8px; border: 1px solid var(--rule); background: #fff; border-radius: 5px; padding: 4px 9px;
+    font: inherit; font-size: 12px; cursor: pointer;
+  }
+  #info .veil-toggle:hover { background: #eef2f6; }
+  #info .veil-toggle.on { background: var(--ink); border-color: var(--ink); color: #fff; }
+  #info .note { margin-top: 6px; color: var(--muted); font-size: 12px; }
+  #info .close { position: absolute; top: 6px; right: 8px; border: none; background: none; font-size: 18px; cursor: pointer; color: var(--muted); }
+  .error { position: fixed; inset: 0; display: grid; place-items: center; font-size: 15px; padding: 24px; text-align: center; }
+</style>
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+  }
+}
+</script>
+<!-- Classic script, not a fetch: keeps the page working when opened via file://. -->
+<script src="data.js"></script>
+</head>
+<body>
+<div id="scene"></div>
+
+<aside class="panel">
+  <header>
+    <h1>SCRAPSCRAP</h1>
+    <div class="lang"><button data-lang="de">DE</button><button data-lang="en">EN</button></div>
+  </header>
+  <h2 class="with-action"><span data-t="categories"></span><button id="reset-progress" data-t="resetProgress" data-t-title="resetProgressTitle"></button></h2>
+  <div id="categories"></div>
+  <h2 data-t="view"></h2>
+  <div class="toggles" id="toggles"></div>
+  <label class="radius"><span data-t="surroundRadius"></span><input type="range" id="radius" min="10" max="100" step="5"><output id="radius-value"></output></label>
+  <div class="legend">
+    <div><span class="badge">1</span><span data-t="onGround"></span></div>
+    <div><span class="badge elevated">1</span><span data-t="elevated"></span></div>
+    <div><span class="pin-toggle on"></span><span data-t="pinnedLegend"></span></div>
+    <div class="surround-key"><span class="swatch-box" style="background: #c39a76"></span><span data-t="scrapLegend"></span></div>
+    <div class="surround-key"><span class="swatch-box" style="background: #7fa3d6"></span><span data-t="buildingsLegend"></span></div>
+    <div class="access-key"><span class="access free"><i></i><i></i><i></i></span><span data-t="access_free"></span></div>
+    <div class="access-key"><span class="access covered"><i></i><i></i><i></i></span><span data-t="access_covered"></span></div>
+    <div class="access-key"><span class="access buried"><i></i><i></i><i></i></span><span data-t="access_buried"></span></div>
+  </div>
+  <p class="hint" data-t="hint"></p>
+  <p class="version"><span>v1.0</span><span id="game-version"></span></p> <!-- keep the version in step with the git tag -->
+</aside>
+
+<div class="view-buttons">
+  <button id="btn-top" data-t="topView"></button>
+  <button id="btn-reset" data-t="reset"></button>
+</div>
+<div id="compass" data-t-title="compassTip"><div class="needle">N</div></div>
+<div id="right">
+  <div id="info" hidden></div>
+  <section class="card" id="card-uplinks"></section>
+  <section class="card" id="card-bonuses"></section>
+</div>
+<div id="tip" hidden></div>
+
+<script type="module">
+import * as THREE from "three";
+import { MapControls } from "three/addons/controls/MapControls.js";
+import { CSS2DRenderer, CSS2DObject } from "three/addons/renderers/CSS2DRenderer.js";
+
+const DATA = window.SCRAPMAP;
+
+const UI = {
+  de: {
+    categories: "Kategorien", resetProgress: "Zurücksetzen", resetProgressTitle: "Fortschritt zurücksetzen: alle Häkchen entfernen",
+    resetProgressConfirm: "Fortschritt zurücksetzen? Alle {n} als gefunden oder erledigt markierten Einträge werden wieder offen.", view: "Ansicht", trinkets: "Trinkets", contours: "Höhenlinien", names: "Namen",
+    onGround: "Am Boden", elevated: "Erhöht",
+    hint: "Linke Maus: verschieben · Rechte Maus: drehen · Rad: zoomen",
+    topView: "Draufsicht", reset: "Zurücksetzen", spawn: "Spawn",
+    fromSpawn: "vom Spawn", height: "Höhe",
+    elevatedNote: "Liegt erhöht über dem Gelände.",
+    markFound: "Gefunden (auf der Karte ausblenden)", showLayer: "Auf der Karte zeigen", compassTip: "Norden · Doppelklick: nach Norden ausrichten", hideLayer: "Auf der Karte ausblenden",
+    pin: "Pin (auf der Karte hervorheben)", pinnedLegend: "Gepinnt (immer sichtbar)",
+    uplinks: "Satelliten-Uplinks", cubes: "Würfel", newUpgrades: "Neue Upgrades am Terminal",
+    uplinksIntro: "Ab diesen Müllwürfel-Zahlen in der Energiepresse stoppen neue Upgrades, bis du oben auf dem Müllturm den Satelliten scannst.",
+    bonuses: "Trinket-Boni",
+    veilShow: "Schrott & Gebäude im Umkreis zeigen", veilHide: "Schrott & Gebäude im Umkreis ausblenden",
+    veilAllShow: "Schrott & Gebäude im Umkreis bei allen zeigen", veilAllHide: "Schrott & Gebäude im Umkreis bei allen ausblenden",
+    surroundRadius: "Umkreis", scrapLegend: "Schrott (Würfel: je größer, desto dichter)", buildingsLegend: "Gebäude",
+    reward: "Jeder gibt {r}", rewardRam: "{n} RAM", rewardDiscs: "{n} Disketten", gameData: "Spieldaten", access: "Erreichbarkeit", access_free: "Frei erreichbar", access_covered: "Mit wenig Aufwand freizuräumen",
+    access_buried: "Mit viel Aufwand freizuräumen", accessPieces: "ca. {n} Schrottteile wegzuräumen",
+  },
+  en: {
+    categories: "Categories", resetProgress: "Reset", resetProgressTitle: "Reset progress: clear all checkmarks",
+    resetProgressConfirm: "Reset progress? All {n} entries marked as found or done will be open again.", view: "View", trinkets: "Trinkets", contours: "Contour lines", names: "Names",
+    onGround: "On the ground", elevated: "Elevated",
+    hint: "Left mouse: pan · Right mouse: rotate · Wheel: zoom",
+    topView: "Top view", reset: "Reset", spawn: "Spawn",
+    fromSpawn: "from spawn", height: "Height",
+    elevatedNote: "Sits above the terrain.",
+    markFound: "Found (hide on map)", showLayer: "Show on map", compassTip: "North · double-click: turn north up", hideLayer: "Hide on map",
+    pin: "Pin (highlight on map)", pinnedLegend: "Pinned (always shown)",
+    uplinks: "Satellite uplinks", cubes: "cubes", newUpgrades: "New upgrades at the terminal",
+    uplinksIntro: "At these trash cube counts in the Power Press, new upgrades stop until you scan the satellite from the top of the trash tower.",
+    bonuses: "Trinket bonuses",
+    veilShow: "Show scrap & buildings around it", veilHide: "Hide scrap & buildings around it",
+    veilAllShow: "Show scrap & buildings around all", veilAllHide: "Hide scrap & buildings around all",
+    surroundRadius: "Radius", scrapLegend: "Scrap (bigger cube = denser)", buildingsLegend: "Buildings",
+    reward: "Each gives {r}", rewardRam: "{n} RAM", rewardDiscs: "{n} floppy disks", gameData: "game data", access: "Reachability", access_free: "Freely reachable", access_covered: "Clearable with little effort",
+    access_buried: "Clearable with a lot of effort", accessPieces: "about {n} scrap pieces to clear",
+  },
+};
+
+/**
+ * Satellite uplink gates: SkillTreeManager._signalGates in the level2 scene is [80, 700, 2000].
+ * Rewards and their texts come from the game's ability unlock cards (ability.warp_base.*,
+ * ability.machine_queue.*); every uplink also downloads new upgrades.
+ */
+const UPLINKS = [
+  { cubes: 80, reward: { de: "Zur Basis teleportieren", en: "Warp to Base" },
+    detail: { de: "Von überall zur Basis teleportieren.", en: "Teleport home from anywhere." } },
+  { cubes: 700 },
+  { cubes: 2000, reward: { de: "Maschinen-Warteschlange", en: "Machine Queue" },
+    detail: { de: "Maschinen nehmen dein ganzes Inventar auf einmal und reihen es für die Produktion ein.",
+              en: "Machines take your whole inventory at once and queue it for production." } },
+];
+
+const SETTINGS_KEY = "scrapmap.settings.v1";
+const settings = loadSettings();
+
+function loadSettings() {
+  const defaults = {
+    lang: "de", contours: true, names: true, access: false,
+    found: [], // ids of trinkets the player has collected
+    layers: Object.fromEntries(DATA.categories.map((c) => [c.id, c.on])),
+    open: { trinkets: true }, // expanded category lists
+    pinned: [], // ids of items marked as to-do
+    veils: [], // ids of items whose surrounding scrap and buildings are shown
+    radius: 20, // metres around those items
+    cards: { uplinks: true, bonuses: false }, // expanded cards on the right
+  };
+  try {
+    const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) || "{}");
+    return { ...defaults, ...saved, layers: { ...defaults.layers, ...saved.layers } };
+  } catch {
+    return defaults;
+  }
+}
+
+function saveSettings() {
+  try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); } catch { /* storage may be disabled */ }
+}
+
+const t = (key) => UI[settings.lang][key];
+
+/** Game data is [east, up, north]; Three.js is right-handed with y up, so north maps to -z. */
+const toScene = ([east, up, north]) => new THREE.Vector3(east, up, -north);
+
+function formatHeight(metres) {
+  if (metres === 0) return "±0 m";
+  return `${metres > 0 ? "+" : "−"}${Math.abs(metres)} m`;
+}
+
+// ---------------------------------------------------------------- renderer, camera, controls
+
+const container = document.getElementById("scene");
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.setSize(window.innerWidth, window.innerHeight);
+container.appendChild(renderer.domElement);
+
+const labelRenderer = new CSS2DRenderer();
+labelRenderer.setSize(window.innerWidth, window.innerHeight);
+labelRenderer.domElement.id = "labels";
+document.body.appendChild(labelRenderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color("#dfe8ef");
+
+const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.5, 5000);
+const controls = new MapControls(camera, renderer.domElement);
+controls.enableDamping = true;
+controls.dampingFactor = 0.12;
+controls.minDistance = 15;
+controls.maxDistance = 900;
+controls.maxPolarAngle = Math.PI * 0.47; // never below the horizon
+
+const HOME = { target: new THREE.Vector3(0, -8, -5), offset: new THREE.Vector3(0, 210, 235) };
+
+function resetView() {
+  controls.target.copy(HOME.target);
+  camera.position.copy(HOME.target).add(HOME.offset);
+  controls.update();
+}
+resetView();
+
+// ---------------------------------------------------------------- terrain
+
+/**
+ * Terrain mesh from the exported heightmap. Colour comes from a height ramp (same colours as
+ * the 2D map) and contour lines are drawn in the shader, so they stay crisp at any zoom.
+ */
+function buildTerrain() {
+  const T = DATA.terrain;
+  const bytes = Uint8Array.from(atob(T.heights), (c) => c.charCodeAt(0));
+  const quantized = new Uint16Array(bytes.buffer);
+  const positions = new Float32Array(T.cols * T.rows * 3);
+  for (let row = 0; row < T.rows; row++) {
+    for (let col = 0; col < T.cols; col++) {
+      const i = row * T.cols + col;
+      const height = T.hMin + (quantized[i] / 65535) * (T.hMax - T.hMin);
+      positions.set([T.x0 + col * T.spacing, height, -(T.z0 + row * T.spacing)], i * 3);
+    }
+  }
+  const indices = new Uint32Array((T.cols - 1) * (T.rows - 1) * 6);
+  let k = 0;
+  for (let row = 0; row < T.rows - 1; row++) {
+    for (let col = 0; col < T.cols - 1; col++) {
+      const a = row * T.cols + col, b = a + 1, c = a + T.cols, d = c + 1;
+      indices.set([a, b, c, b, d, c], k); // counter-clockwise seen from above, so normals point up
+      k += 6;
+    }
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute("position", new THREE.BufferAttribute(positions, 3));
+  geometry.setIndex(new THREE.BufferAttribute(indices, 1));
+  geometry.computeVertexNormals();
+
+  const rampPixels = new Uint8Array(256 * 4);
+  for (let i = 0; i < 256; i++) {
+    rampPixels.set([...DATA.ramp.rgb.slice(i * 3, i * 3 + 3), 255], i * 4);
+  }
+  const ramp = new THREE.DataTexture(rampPixels, 256, 1, THREE.RGBAFormat);
+  ramp.magFilter = ramp.minFilter = THREE.LinearFilter;
+  ramp.needsUpdate = true;
+
+  const material = new THREE.ShaderMaterial({
+    uniforms: {
+      uRamp: { value: ramp },
+      uRampMin: { value: DATA.ramp.min },
+      uRampMax: { value: DATA.ramp.max },
+      uLightDir: { value: new THREE.Vector3(-0.6, 1.0, -0.6).normalize() }, // from the north-west, as on printed maps
+      uContours: { value: settings.contours ? 1 : 0 },
+    },
+    vertexShader: /* glsl */ `
+      varying float vHeight;
+      varying vec3 vNormal;
+      void main() {
+        vHeight = position.y;
+        vNormal = normal;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }`,
+    fragmentShader: /* glsl */ `
+      uniform sampler2D uRamp;
+      uniform float uRampMin, uRampMax, uContours;
+      uniform vec3 uLightDir;
+      varying float vHeight;
+      varying vec3 vNormal;
+
+      // 1 on a contour line, fading to 0 over widthPx screen pixels.
+      float contour(float height, float interval, float widthPx) {
+        float f = height / interval;
+        float distPx = abs(fract(f - 0.5) - 0.5) / max(fwidth(f), 1e-5);
+        return 1.0 - clamp(distPx / widthPx, 0.0, 1.0);
+      }
+
+      void main() {
+        float t = clamp((vHeight - uRampMin) / (uRampMax - uRampMin), 0.0, 1.0);
+        vec3 color = texture2D(uRamp, vec2(t, 0.5)).rgb;
+        float diffuse = max(dot(normalize(vNormal), uLightDir), 0.0);
+        color *= 0.55 + 0.6 * diffuse;
+        float lines = max(contour(vHeight, 5.0, 0.9) * 0.35, contour(vHeight, 25.0, 1.4) * 0.75);
+        color = mix(color, vec3(0.08), uContours * lines);
+        gl_FragColor = vec4(color, 1.0);
+      }`,
+  });
+  return new THREE.Mesh(geometry, material);
+}
+
+const terrain = buildTerrain();
+scene.add(terrain);
+
+// ---------------------------------------------------------------- markers
+
+const markers = []; // { category, item, element, nameEl, label, pole }
+
+// ---------------------------------------------------------------- surroundings: scrap and buildings
+
+/**
+ * What lies around the items the player picked, within settings.radius of any of them:
+ * - loose scrap as small see-through cubes, one per 1 m cell of DATA.scrap (a density grid of the
+ *   whole scrap world), bigger the denser the cell;
+ * - buildings (shacks, containers, watch towers) as their real, simplified models from DATA.buildings.
+ * Everything is decoded on first use and rebuilt when the picks or the radius change. Only these
+ * lit materials react to the lights below: the terrain shader does its own shading.
+ */
+const SCRAP_CUBE = { min: 0.35, max: 0.9 }; // cube edge as a share of the cell, from emptiest to full
+const scrapMaterial = new THREE.MeshLambertMaterial({ color: 0x9a6b45, transparent: true, opacity: 0.32, depthWrite: false });
+const buildingMaterial = new THREE.MeshLambertMaterial({
+  color: 0x5b8bd0, transparent: true, opacity: 0.6, depthWrite: false, side: THREE.DoubleSide,
+});
+scene.add(new THREE.HemisphereLight(0xffffff, 0x8899aa, 2.0));
+const sun = new THREE.DirectionalLight(0xffffff, 1.4);
+sun.position.set(-1, 2, 1);
+scene.add(sun);
+
+async function inflate(base64) {
+  const bytes = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
+  const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream("deflate"));
+  return new Uint8Array(await new Response(stream).arrayBuffer());
+}
+
+/** Unity is left-handed; mirroring north (z) turns its transforms into scene transforms. */
+const MIRROR_NORTH = new THREE.Matrix4().makeScale(1, 1, -1);
+
+async function decodeSurroundings() {
+  const { origin, cell, full, dims } = DATA.scrap;
+  const steps = new Uint32Array((await inflate(DATA.scrap.cells)).buffer);
+  const density = await inflate(DATA.scrap.density);
+  const centres = new Float32Array(steps.length * 3); // scene coordinates of each cell's centre
+  let linear = 0;
+  for (let i = 0; i < steps.length; i++) {
+    linear += steps[i];
+    const north = linear % dims[2];
+    const up = Math.floor(linear / dims[2]) % dims[1];
+    const east = Math.floor(linear / (dims[1] * dims[2]));
+    centres.set([origin[0] + (east + 0.5) * cell, origin[1] + (up + 0.5) * cell, -(origin[2] + (north + 0.5) * cell)], i * 3);
+  }
+  const models = [];
+  for (const model of DATA.buildings) {
+    const quantized = new Uint16Array((await inflate(model.vertices)).buffer);
+    const positions = new Float32Array(quantized.length);
+    for (let i = 0; i < quantized.length; i++) positions[i] = model.low[i % 3] + (quantized[i] / 65535) * model.size[i % 3];
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute("position", new THREE.BufferAttribute(positions, 3));
+    geometry.setIndex(new THREE.BufferAttribute(new Uint16Array((await inflate(model.triangles)).buffer), 1));
+    geometry.computeVertexNormals();
+    const raw = new Int16Array((await inflate(model.placements)).buffer);
+    const placements = [];
+    for (let i = 0; i < raw.length; i += 8) { // position (cm), rotation (x 32767), uniform scale (x 1000)
+      const position = new THREE.Vector3(raw[i], raw[i + 1], raw[i + 2]).divideScalar(100);
+      const rotation = new THREE.Quaternion(raw[i + 3], raw[i + 4], raw[i + 5], raw[i + 6]).normalize();
+      const scale = new THREE.Vector3(1, 1, 1).multiplyScalar(raw[i + 7] / 1000);
+      const matrix = new THREE.Matrix4().compose(position, rotation, scale).premultiply(MIRROR_NORTH);
+      placements.push({ matrix, at: toScene(position.toArray()) });
+    }
+    models.push({ geometry, placements });
+  }
+  return { centres, density, full, cell, models };
+}
+
+let surroundings = null; // promise of the decoded data
+let surroundMeshes = [];
+let surroundVersion = 0;
+
+const isVeiled = (marker) => marker.item.id != null && settings.veils.includes(marker.item.id);
+
+/** Rebuild the scrap cubes and buildings around every visible picked item. */
+let surroundKey = "";
+
+async function updateSurroundings() {
+  const shown = markers.filter((m) => m.label.visible && isVeiled(m));
+  const key = `${settings.radius}|${shown.map((m) => m.item.id).join()}`;
+  if (key === surroundKey) return; // selecting or panning around changes nothing here
+  surroundKey = key;
+  const version = ++surroundVersion;
+  const points = shown.map((m) => toScene(m.item.pos));
+  document.body.classList.toggle("show-surroundings", points.length > 0);
+  if (!points.length) {
+    surroundMeshes.forEach((mesh) => { mesh.visible = false; });
+    return;
+  }
+  const data = await (surroundings ??= decodeSurroundings());
+  if (version !== surroundVersion) return; // a newer update has started meanwhile
+  const radius = settings.radius;
+  const near = (x, y, z) => points.some((p) => Math.abs(p.x - x) < radius && Math.abs(p.z - z) < radius
+    && (p.x - x) ** 2 + (p.y - y) ** 2 + (p.z - z) ** 2 < radius * radius);
+
+  surroundMeshes.forEach((mesh) => { scene.remove(mesh); if (mesh.isInstancedMesh) mesh.dispose(); });
+  surroundMeshes = [];
+
+  const { centres, density, full, cell } = data;
+  const picked = [];
+  for (let i = 0; i < density.length; i++) {
+    if (near(centres[i * 3], centres[i * 3 + 1], centres[i * 3 + 2])) picked.push(i);
+  }
+  const cubes = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), scrapMaterial, picked.length);
+  const matrix = new THREE.Matrix4();
+  picked.forEach((i, n) => {
+    const edge = cell * (SCRAP_CUBE.min + (SCRAP_CUBE.max - SCRAP_CUBE.min) * Math.min(density[i] / full, 1));
+    matrix.makeScale(edge, edge, edge).setPosition(centres[i * 3], centres[i * 3 + 1], centres[i * 3 + 2]);
+    cubes.setMatrixAt(n, matrix);
+  });
+  surroundMeshes.push(cubes);
+
+  for (const model of data.models) {
+    const shown = model.placements.filter((p) => near(p.at.x, p.at.y, p.at.z));
+    if (!shown.length) continue;
+    const mesh = new THREE.InstancedMesh(model.geometry, buildingMaterial, shown.length);
+    shown.forEach((p, n) => mesh.setMatrixAt(n, p.matrix));
+    surroundMeshes.push(mesh);
+  }
+  for (const mesh of surroundMeshes) {
+    mesh.renderOrder = 1; // after the terrain, so the terrain shows through
+    scene.add(mesh);
+  }
+}
+
+/** Show or hide the surroundings of one or more items (a whole category from its head row). */
+function setVeils(list, on) {
+  for (const marker of list) settings.veils = toggled(settings.veils, marker.item.id, on);
+  saveSettings();
+  updateVisibility();
+  renderInfo();
+  renderPanel();
+}
+
+/** Categories whose items can sit high above the terrain, on scrap or structures: those get "↑ n m" and a pole to the ground. */
+const SHOWS_ELEVATION = new Set(["trinkets", "safes"]);
+
+function createLabel(element, position) {
+  const label = new CSS2DObject(element);
+  label.position.copy(position);
+  label.center.set(0, 0.5); // anchor the element's left-middle on the point
+  scene.add(label);
+  return label;
+}
+
+/** Vertical line from the terrain up to an elevated item, so its height reads in 3D. */
+function createPole(item) {
+  const top = toScene(item.pos);
+  const bottom = toScene([item.pos[0], item.ground, item.pos[2]]);
+  const geometry = new THREE.BufferGeometry().setFromPoints([bottom, top]);
+  const line = new THREE.Line(geometry, new THREE.LineBasicMaterial({ color: 0x222222 }));
+  scene.add(line);
+  return line;
+}
+
+for (const category of DATA.categories) {
+  for (const item of category.items) {
+    const element = document.createElement("div");
+    element.className = `marker cat-${category.id}`;
+    const badge = document.createElement("span");
+    badge.className = "badge";
+    if (category.id === "trinkets") {
+      badge.textContent = item.number;
+      badge.classList.toggle("elevated", item.elevated);
+    } else {
+      badge.classList.add("dot");
+    }
+    const nameEl = document.createElement("span");
+    nameEl.className = "name";
+    element.append(badge, nameEl);
+    if (item.access) element.append(accessLight(item));
+    const marker = { category, item, element, nameEl, label: createLabel(element, toScene(item.pos)), pole: null };
+    element.addEventListener("click", (event) => { event.stopPropagation(); select(marker); });
+    if (SHOWS_ELEVATION.has(category.id) && item.elevated) marker.pole = createPole(item);
+    markers.push(marker);
+  }
+}
+
+/** Small traffic light for an item's reachability (free / covered / buried, from tools/build_data.py). */
+function accessLight(item) {
+  const light = Object.assign(document.createElement("span"), { className: `access ${item.access.level}` });
+  light.innerHTML = "<i></i><i></i><i></i>";
+  return light;
+}
+
+/** What every item of a category gives (same for all of them), e.g. "Each gives 2 RAM, 2 floppy disks". */
+function rewardText(reward) {
+  const parts = [];
+  if (reward.ram) parts.push(t("rewardRam").replace("{n}", reward.ram));
+  if (reward.discs) parts.push(t("rewardDiscs").replace("{n}", reward.discs));
+  return t("reward").replace("{r}", parts.join(", "));
+}
+
+/** "Clearable with little effort · about 4 scrap pieces to clear" */
+function accessText(item) {
+  const { level, pieces } = item.access;
+  return pieces > 0 ? `${t(`access_${level}`)} · ${t("accessPieces").replace("{n}", pieces)}` : t(`access_${level}`);
+}
+
+const spawnElement = document.createElement("div");
+spawnElement.className = "marker spawn";
+spawnElement.innerHTML = '<span class="badge"></span><span class="name"></span>';
+createLabel(spawnElement, new THREE.Vector3(0, 0, 0));
+
+function renderMarkerText(marker) {
+  const { item, category, nameEl } = marker;
+  nameEl.textContent = item.name[settings.lang];
+  if (SHOWS_ELEVATION.has(category.id) && item.elevated) {
+    const small = document.createElement("small");
+    small.textContent = `↑ ${item.aboveGround} m`;
+    nameEl.append(small);
+  }
+}
+
+/** Items without an id (an outdated data.js) can't be tracked, so they never count as found or pinned. */
+const isFound = (marker) => marker.item.id != null && settings.found.includes(marker.item.id);
+const isPinned = (marker) => marker.item.id != null && settings.pinned.includes(marker.item.id);
+
+/**
+ * Show a marker if its layer is on (or it is pinned) and it is not marked as found. The selected
+ * marker always shows, so picking a found trinket from the list still points at it.
+ * CSS2DRenderer only checks each label's own visibility, not its parents', so set every object.
+ */
+function updateVisibility() {
+  for (const marker of markers) {
+    marker.element.classList.toggle("pinned", isPinned(marker));
+    const wanted = settings.layers[marker.category.id] || isPinned(marker);
+    const visible = marker === selected || (wanted && !isFound(marker));
+    marker.label.visible = visible;
+    if (marker.pole) marker.pole.visible = visible;
+  }
+  updateSurroundings();
+}
+
+// ---------------------------------------------------------------- camera flights
+
+let flight = null;
+
+function flyTo(target, distance, direction = camera.position.clone().sub(controls.target).normalize()) {
+  flight = {
+    start: performance.now(), duration: 900,
+    fromTarget: controls.target.clone(), toTarget: target.clone(),
+    fromPos: camera.position.clone(), toPos: target.clone().addScaledVector(direction, distance),
+  };
+}
+
+/**
+ * Moves the target in a straight line but swings the camera around it (radius, tilt and heading
+ * interpolated separately), so a turn of the view orbits instead of cutting through the target.
+ */
+function updateFlight(now) {
+  if (!flight) return;
+  const k = Math.min((now - flight.start) / flight.duration, 1);
+  const eased = k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2;
+  const from = new THREE.Spherical().setFromVector3(flight.fromPos.clone().sub(flight.fromTarget));
+  const to = new THREE.Spherical().setFromVector3(flight.toPos.clone().sub(flight.toTarget));
+  let turn = to.theta - from.theta;
+  turn -= Math.round(turn / (2 * Math.PI)) * 2 * Math.PI; // the short way round
+  const offset = new THREE.Vector3().setFromSphericalCoords(
+    from.radius + (to.radius - from.radius) * eased,
+    from.phi + (to.phi - from.phi) * eased,
+    from.theta + turn * eased,
+  );
+  controls.target.lerpVectors(flight.fromTarget, flight.toTarget, eased);
+  camera.position.copy(controls.target).add(offset);
+  if (k === 1) flight = null;
+}
+
+controls.addEventListener("start", () => { flight = null; }); // user input wins over a running flight
+
+// ---------------------------------------------------------------- selection and info card
+
+const info = document.getElementById("info");
+let selected = null;
+
+/** Select a marker and fly to it; `distance` is the camera distance after the flight. */
+function select(marker, distance = 85) {
+  selected?.element.classList.remove("selected");
+  selected = marker;
+  marker.element.classList.add("selected");
+  updateVisibility();
+  renderInfo();
+  renderPanel();
+  flyTo(toScene(marker.item.pos), distance);
+}
+
+function closeInfo() {
+  selected?.element.classList.remove("selected");
+  selected = null;
+  info.hidden = true;
+  updateVisibility();
+  renderPanel();
+}
+
+function renderInfo() {
+  if (!selected) return;
+  const { item, category } = selected;
+  const lang = settings.lang;
+  const other = lang === "de" ? "en" : "de";
+  const kicker = category.id === "trinkets" ? `${t("trinkets").replace(/s$/, "")} #${item.number}` : category.single[lang];
+  const alt = item.name[other] !== item.name[lang] ? `<div class="alt">${item.name[other]}</div>` : "";
+  const bonus = item.bonus ? `<p>${item.bonus[lang]}</p>` : "";
+  const note = SHOWS_ELEVATION.has(category.id) && item.elevated ? `<div class="note">${t("elevatedNote")}</div>` : "";
+  const reach = item.access ? `<div class="reach"><span class="access ${item.access.level}"><i></i><i></i><i></i></span><span>${accessText(item)}</span></div>` : "";
+  info.innerHTML = `
+    <button class="close" aria-label="close">×</button>
+    <div class="kicker">${kicker}</div>
+    <h3>${item.name[lang]}</h3>${alt}${bonus}
+    <div class="facts"><b>${item.compass[lang]}</b> ${item.bearing}° · ${item.distance} m ${t("fromSpawn")} · ${t("height")} ${formatHeight(item.height)}</div>
+    ${reach}${note}`;
+  info.querySelector(".close").addEventListener("click", closeInfo);
+  if (category.surroundings) {
+    const on = isVeiled(selected);
+    const marker = selected;
+    const button = Object.assign(document.createElement("button"), { className: "veil-toggle", textContent: t(on ? "veilHide" : "veilShow") });
+    button.classList.toggle("on", on);
+    button.addEventListener("click", () => setVeils([marker], !on));
+    info.querySelector(".facts").after(button);
+  }
+  info.hidden = false;
+}
+
+document.addEventListener("keydown", (event) => { if (event.key === "Escape") closeInfo(); });
+
+// ---------------------------------------------------------------- panel
+
+const SWATCH = { trinkets: "trinket", puzzles: "puzzles", safes: "safes", cranes: "cranes", base: "base" };
+
+function setLayer(category, visible) {
+  settings.layers[category.id] = visible;
+  saveSettings();
+  updateVisibility();
+  renderPanel();
+}
+
+const toggled = (list, id, on) => (on ? [...list.filter((other) => other !== id), id] : list.filter((other) => other !== id));
+
+function setFound(marker, found) {
+  const id = marker.item.id;
+  settings.found = toggled(settings.found, id, found);
+  if (found) settings.pinned = toggled(settings.pinned, id, false); // a found to-do is done
+  saveSettings();
+  if (found && marker === selected) closeInfo(); // a selected marker stays visible, so let go of it
+  updateVisibility();
+  renderPanel();
+}
+
+/** Forget which items were found or done (after the player confirms). Pins stay: they are plans, not progress. */
+function resetProgress() {
+  if (!settings.found.length || !confirm(t("resetProgressConfirm").replace("{n}", settings.found.length))) return;
+  settings.found = [];
+  saveSettings();
+  updateVisibility();
+  renderPanel();
+}
+document.getElementById("reset-progress").addEventListener("click", resetProgress);
+
+function setPinned(marker, pinned) {
+  settings.pinned = toggled(settings.pinned, marker.item.id, pinned);
+  saveSettings();
+  updateVisibility();
+  renderPanel();
+}
+
+const tip = document.getElementById("tip");
+
+/** Bonus text next to the left panel while hovering an item that has one. */
+function showTip(anchor, text) {
+  const rect = anchor.getBoundingClientRect();
+  const panel = document.querySelector(".panel").getBoundingClientRect();
+  tip.textContent = text;
+  tip.hidden = false;
+  tip.style.left = `${panel.right + 8}px`;
+  tip.style.top = `${Math.min(rect.top, window.innerHeight - tip.offsetHeight - 8)}px`;
+}
+
+function cubesToggle(on, title, onClick) {
+  const button = Object.assign(document.createElement("button"), { className: "cubes-toggle", title });
+  button.classList.toggle("on", on);
+  button.setAttribute("aria-pressed", String(on));
+  button.addEventListener("click", onClick);
+  return button;
+}
+
+/**
+ * A trinket's bonus at a glance, by trinket id: a green + and a robot for a new robot, a robot and
+ * an up arrow for better robots; otherwise one emoji for what the bonus improves.
+ */
+const NEW_ROBOT = '<b class="plus">+</b>🤖';
+const BETTER_ROBOTS = "🤖⏫";
+const BONUS_ICONS = {
+  ActorRelic_CompactBot: NEW_ROBOT, // compacts scrap into trash cubes
+  ActorRelic_ScrapBot: NEW_ROBOT, // breaks trash into scrap
+  ActorRelic_Hauler: NEW_ROBOT, // carries scrap to the scrap press
+  ActorRelic_PowerHauler: NEW_ROBOT, // carries trash cubes to the power press
+  ActorRelic_ChargeLink: BETTER_ROBOTS, // recharging one robot recharges empty ones nearby
+  ActorRelic_HopperBacklog: BETTER_ROBOTS, // robot batteries last 120 s longer
+  ActorRelic_HaulerCarry: BETTER_ROBOTS, // scrap haulers carry twice as much
+  ActorRelic_PowerHaulerCarry: BETTER_ROBOTS, // cube haulers carry twice as much
+  ActorRelic_ScrapBotPunchPerUpgrade: BETTER_ROBOTS, // scrap bots hit harder per upgrade
+  ActorRelic_OxygenBar: "🔋", // one more battery
+  ActorRelic_PunchPerUpgrade: "🦾", // hit harder per upgrade
+  ActorRelic_StaminaBar: "🦿", // stamina
+  ActorRelic_Cleave: "💥", // scrapping breaks nearby trash too
+  ActorRelic_Speed: "💨", // move faster
+  ActorRelic_TrashCubeCarry: "🎒", // carry twice as many trash cubes
+  ActorRelic_Cooldown: "⏱️", // abilities recharge faster
+  ActorRelic_PressSpeed1: "🗜️", // scrap press: bigger batch
+  ActorRelic_PressSpeed2: "🗜️",
+};
+
+/** One collapsible section per category: layer eye toggle, name, found count, and the item list. */
+function renderCategory(category) {
+  const items = markers.filter((m) => m.category === category);
+  const section = document.createElement("section");
+  section.className = "cat";
+  section.classList.toggle("open", Boolean(settings.open[category.id]));
+  section.classList.toggle("off", !settings.layers[category.id]);
+
+  const head = document.createElement("div");
+  head.className = "cat-head";
+  const shown = settings.layers[category.id];
+  const layer = document.createElement("button");
+  layer.className = "eye";
+  layer.classList.toggle("off", !shown);
+  layer.title = t(shown ? "hideLayer" : "showLayer");
+  layer.setAttribute("aria-pressed", String(shown));
+  layer.addEventListener("click", () => setLayer(category, !shown));
+  const expand = document.createElement("button");
+  expand.className = "expand";
+  expand.innerHTML = `<span class="swatch" style="background: var(--${SWATCH[category.id]})"></span>
+    <span></span>${category.reward ? `<span class="reward"></span>` : ""}<span class="count">${items.filter(isFound).length} / ${items.length}</span><span class="chevron">▸</span>`;
+  expand.children[1].textContent = category.name[settings.lang];
+  if (category.reward) {
+    const reward = expand.querySelector(".reward");
+    reward.textContent = [category.reward.ram && `${category.reward.ram} RAM`, category.reward.discs && `${category.reward.discs} 💾`]
+      .filter(Boolean).join(" · ");
+    reward.title = rewardText(category.reward);
+  }
+  expand.addEventListener("click", () => {
+    settings.open[category.id] = !settings.open[category.id];
+    saveSettings();
+    renderPanel();
+  });
+  head.append(layer, expand);
+  const withScrap = category.surroundings ? items : [];
+  if (withScrap.length) {
+    const all = withScrap.every(isVeiled);
+    head.append(cubesToggle(all, t(all ? "veilAllHide" : "veilAllShow"), () => setVeils(withScrap, !all)));
+  }
+
+  const list = document.createElement("ol");
+  list.className = "item-list";
+  for (const marker of items) {
+    const { item } = marker;
+    const li = document.createElement("li");
+    const found = document.createElement("input");
+    found.type = "checkbox";
+    found.checked = isFound(marker);
+    found.title = t("markFound");
+    found.addEventListener("change", () => setFound(marker, found.checked));
+    const button = document.createElement("button");
+    button.classList.toggle("selected", marker === selected);
+    button.classList.toggle("found", found.checked);
+    const lead = category.id === "trinkets"
+      ? `<span class="num">${item.number}</span>`
+      : `<span class="dot" style="background: var(--${SWATCH[category.id]})"></span>`;
+    button.innerHTML = `${lead}<span class="label"></span><span class="meta">${item.compass[settings.lang]} ${item.distance} m</span>`;
+    button.querySelector(".label").textContent = item.name[settings.lang];
+    // Row lead: traffic light, then the bonus in emojis (trinkets), then number or dot and name.
+    if (BONUS_ICONS[item.id]) {
+      const icons = Object.assign(document.createElement("span"), { className: "bonus-icons", innerHTML: BONUS_ICONS[item.id] });
+      button.prepend(icons);
+    }
+    if (item.access) {
+      const light = accessLight(item);
+      light.title = accessText(item);
+      button.prepend(light);
+    }
+    button.addEventListener("click", () => {
+      if (!settings.layers[category.id] && !isPinned(marker)) setLayer(category, true); // show the layer first
+      select(marker);
+    });
+    if (item.bonus) {
+      button.addEventListener("mouseenter", () => showTip(button, item.bonus[settings.lang]));
+      button.addEventListener("mouseleave", () => { tip.hidden = true; });
+    }
+    const pin = document.createElement("button");
+    pin.className = "pin-toggle";
+    pin.classList.toggle("on", isPinned(marker));
+    pin.title = t("pin");
+    pin.style.visibility = found.checked ? "hidden" : ""; // found items are done, nothing to pin
+    pin.addEventListener("click", () => setPinned(marker, !isPinned(marker)));
+    li.append(found, button);
+    if (category.surroundings) {
+      const on = isVeiled(marker);
+      const cubes = cubesToggle(on, t(on ? "veilHide" : "veilShow"), () => setVeils([marker], !on));
+      cubes.style.visibility = found.checked ? "hidden" : ""; // found items are hidden, and so are their cubes
+      li.append(cubes);
+    }
+    li.append(pin);
+    list.append(li);
+  }
+  section.append(head, list);
+  return section;
+}
+
+/** Collapsible card on the right; its open state is remembered under settings.cards[id]. */
+function renderCard(id, title, body) {
+  const card = document.getElementById(`card-${id}`);
+  card.classList.toggle("open", Boolean(settings.cards[id]));
+  card.innerHTML = `<button class="card-head"><span></span><span class="chevron">▸</span></button>`;
+  card.querySelector(".card-head span").textContent = title;
+  card.querySelector(".card-head").addEventListener("click", () => {
+    settings.cards[id] = !settings.cards[id];
+    saveSettings();
+    card.classList.toggle("open", settings.cards[id]);
+  });
+  const wrap = document.createElement("div");
+  wrap.className = "card-body";
+  wrap.append(...body);
+  card.append(wrap);
+}
+
+function renderUplinks() {
+  const lang = settings.lang;
+  const intro = Object.assign(document.createElement("p"), { className: "intro", textContent: t("uplinksIntro") });
+  const rows = UPLINKS.map((uplink) => {
+    const row = document.createElement("div");
+    row.className = "uplink";
+    row.innerHTML = `<div class="threshold">${uplink.cubes.toLocaleString(lang)}<small>${t("cubes")}</small></div>
+      <div class="reward"><b></b><span></span></div>`;
+    row.querySelector("b").textContent = uplink.reward ? uplink.reward[lang] : t("newUpgrades");
+    row.querySelector("span").textContent = uplink.reward ? `${uplink.detail[lang]} ${t("newUpgrades")}.` : "";
+    return row;
+  });
+  renderCard("uplinks", t("uplinks"), [intro, ...rows]);
+}
+
+/** The bonus list is for finding a trinket's area, so it keeps some surroundings in view. */
+const BONUS_VIEW_DISTANCE = 260;
+
+function renderBonuses() {
+  const list = document.createElement("ol");
+  list.className = "bonus-list";
+  for (const marker of markers.filter((m) => m.category.id === "trinkets")) {
+    const { item } = marker;
+    const button = document.createElement("button");
+    button.classList.toggle("found", isFound(marker));
+    button.innerHTML = `<span class="num">${item.number}</span><span class="text"><b></b><span></span></span>`;
+    button.querySelector("b").textContent = item.name[settings.lang];
+    button.querySelector(".text span").textContent = item.bonus[settings.lang];
+    button.addEventListener("click", () => {
+      if (!settings.layers.trinkets && !isPinned(marker)) setLayer(marker.category, true);
+      select(marker, BONUS_VIEW_DISTANCE);
+    });
+    const li = document.createElement("li");
+    li.append(button);
+    list.append(li);
+  }
+  renderCard("bonuses", t("bonuses"), [list]);
+}
+
+function renderPanel() {
+  tip.hidden = true; // its anchor row is about to be replaced
+  document.getElementById("categories").replaceChildren(...DATA.categories.map(renderCategory));
+  document.getElementById("reset-progress").disabled = !settings.found.length;
+  renderUplinks();
+  renderBonuses();
+  const toggles = document.getElementById("toggles");
+  toggles.innerHTML = "";
+  for (const [key, apply] of [["contours", applyContours], ["names", applyNames], ["access", applyAccess]]) {
+    const label = document.createElement("label");
+    label.innerHTML = `<input type="checkbox"><span>${t(key)}</span>`;
+    const box = label.querySelector("input");
+    box.checked = settings[key];
+    box.addEventListener("change", () => { settings[key] = box.checked; apply(); saveSettings(); });
+    toggles.append(label);
+  }
+}
+
+function applyContours() { terrain.material.uniforms.uContours.value = settings.contours ? 1 : 0; }
+function applyNames() { document.body.classList.toggle("hide-names", !settings.names); }
+function applyAccess() { document.body.classList.toggle("show-access", settings.access); }
+
+function applyLanguage() {
+  document.documentElement.lang = settings.lang;
+  for (const el of document.querySelectorAll("[data-t]")) el.textContent = t(el.dataset.t);
+  for (const el of document.querySelectorAll("[data-t-title]")) el.title = t(el.dataset.tTitle);
+  for (const button of document.querySelectorAll(".lang button")) {
+    button.classList.toggle("active", button.dataset.lang === settings.lang);
+  }
+  spawnElement.querySelector(".name").textContent = t("spawn");
+  document.getElementById("game-version").textContent = DATA.gameVersion ? ` · ${t("gameData")} ${DATA.gameVersion}` : "";
+  markers.forEach(renderMarkerText);
+  renderPanel();
+  renderInfo();
+}
+
+for (const button of document.querySelectorAll(".lang button")) {
+  button.addEventListener("click", () => { settings.lang = button.dataset.lang; saveSettings(); applyLanguage(); });
+}
+
+document.getElementById("btn-top").addEventListener("click", () => {
+  // Straight down would make "up" undefined for the camera; a hair south keeps north at the top.
+  const distance = camera.position.distanceTo(controls.target);
+  flyTo(controls.target.clone(), Math.max(distance, 120), new THREE.Vector3(0, 1, 0.001).normalize());
+});
+document.getElementById("btn-reset").addEventListener("click", () => {
+  flyTo(HOME.target, HOME.offset.length(), HOME.offset.clone().normalize());
+});
+
+/** Double-clicking the compass turns north to the top, keeping distance and tilt. */
+document.getElementById("compass").addEventListener("dblclick", () => {
+  const offset = camera.position.clone().sub(controls.target);
+  const level = Math.hypot(offset.x, offset.z);
+  // Straight down has no heading; nudge it like the top view does so north still ends up at the top.
+  const direction = new THREE.Vector3(0, offset.y, Math.max(level, 0.001 * offset.length())).normalize();
+  flyTo(controls.target.clone(), offset.length(), direction);
+});
+
+const radiusInput = document.getElementById("radius");
+const radiusValue = document.getElementById("radius-value");
+let radiusTimer = 0;
+radiusInput.value = settings.radius;
+radiusValue.textContent = `${settings.radius} m`;
+radiusInput.addEventListener("input", () => {
+  settings.radius = Number(radiusInput.value);
+  radiusValue.textContent = `${settings.radius} m`;
+  saveSettings();
+  clearTimeout(radiusTimer);
+  radiusTimer = setTimeout(updateSurroundings, 120); // rebuild once the slider rests
+});
+updateVisibility();
+applyContours();
+applyNames();
+applyAccess();
+applyLanguage();
+
+// ---------------------------------------------------------------- compass and render loop
+
+const needle = document.querySelector("#compass .needle");
+const northProbe = new THREE.Vector3();
+
+/** Rotate the compass so its N points where world north lies on screen. */
+function updateCompass() {
+  const a = controls.target.clone().project(camera);
+  const b = northProbe.copy(controls.target).add(new THREE.Vector3(0, 0, -10)).project(camera);
+  const dx = (b.x - a.x) * window.innerWidth;
+  const dy = (b.y - a.y) * window.innerHeight;
+  needle.style.transform = `rotate(${Math.atan2(dx, dy)}rad)`;
+}
+
+window.addEventListener("resize", () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  labelRenderer.setSize(window.innerWidth, window.innerHeight);
+});
+
+renderer.setAnimationLoop((now) => {
+  updateFlight(now);
+  controls.update();
+  renderer.render(scene, camera);
+  labelRenderer.render(scene, camera);
+  updateCompass();
+});
+</script>
+<script>
+  // Without data.js (or without the CDN for Three.js) the page would stay empty; say why instead.
+  window.addEventListener("load", () => {
+    setTimeout(() => {
+      if (document.querySelector("#scene canvas")) return;
+      const reason = window.SCRAPMAP ? "Three.js konnte nicht geladen werden (Internetverbindung nötig)." : "data.js fehlt neben index.html.";
+      document.body.insertAdjacentHTML("beforeend", `<div class="error">${reason}</div>`);
+    }, 4000);
+  });
+</script>
+</body>
+</html>
