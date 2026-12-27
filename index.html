@@ -132,13 +132,13 @@
   body.show-access .legend .access-key { display: grid; }
 
   /* View buttons and compass */
-  .view-buttons { position: fixed; top: 12px; right: 12px; display: flex; gap: 6px; }
+  .view-buttons { position: fixed; top: 12px; right: 314px; display: flex; gap: 6px; }
   .view-buttons button {
     border: none; background: var(--panel); box-shadow: 0 2px 10px rgba(0, 0, 0, 0.18); border-radius: 6px;
     padding: 6px 10px; font: inherit; cursor: pointer;
   }
   #compass {
-    position: fixed; top: 56px; right: 12px; width: 46px; height: 46px; border-radius: 50%;
+    position: fixed; top: 56px; right: 314px; width: 46px; height: 46px; border-radius: 50%;
     background: var(--panel); box-shadow: 0 2px 10px rgba(0, 0, 0, 0.18); display: grid; place-items: center;
     cursor: pointer; user-select: none;
   }
@@ -181,9 +181,9 @@
   .marker.pinned .name { box-shadow: 0 0 0 2px #e8202a; }
   @keyframes pin-pulse { from { transform: scale(0.7); opacity: 1; } to { transform: scale(1.5); opacity: 0; } }
 
-  /* Right column: info card and collapsible cards (uplinks, trinket bonuses) */
+  /* Right column: savegame sync, info card and collapsible cards (uplinks, trinket bonuses) */
   #right {
-    position: fixed; top: 112px; right: 12px; bottom: 12px; width: 290px; overflow: auto;
+    position: fixed; top: 12px; right: 12px; bottom: 12px; width: 290px; overflow: auto;
     display: flex; flex-direction: column; gap: 8px; pointer-events: none;
   }
   #right > * { pointer-events: auto; flex: none; }
@@ -214,6 +214,35 @@
   .bonus-list .found { color: var(--muted); }
   .bonus-list .found b { text-decoration: line-through; }
   .bonus-list .found .text span { color: var(--muted); }
+
+  /* Savegame sync: three-way slider (a thumb sliding under the labels), browse button, last sync */
+  #sync { padding: 9px 14px 11px; }
+  #sync h3 { margin: 0 0 8px; font-size: 13px; }
+  #sync button { font: inherit; cursor: pointer; }
+  #sync button:focus-visible, .sync-mode:focus-within { outline: 2px solid #3b82f6; outline-offset: 1px; }
+  .sync-row { display: flex; align-items: center; gap: 8px; }
+  .sync-mode {
+    position: relative; flex: 1; display: grid; grid-template-columns: repeat(3, 1fr); padding: 2px;
+    background: #e3e7ec; border-radius: 999px;
+  }
+  .sync-mode::before {
+    content: ""; position: absolute; top: 2px; bottom: 2px; left: 2px; width: calc((100% - 4px) / 3);
+    background: var(--ink); border-radius: 999px; transition: transform 0.15s;
+  }
+  .sync-mode[data-mode="manual"]::before { transform: translateX(100%); }
+  .sync-mode[data-mode="auto"]::before { transform: translateX(200%); background: #1f9d3a; }
+  .sync-mode label { position: relative; padding: 4px 0; text-align: center; cursor: pointer; transition: color 0.15s; }
+  .sync-mode input { position: absolute; opacity: 0; pointer-events: none; }
+  .sync-mode label:has(:checked) { color: #fff; }
+  #sync-browse, #sync-now { border: 1px solid var(--rule); background: #fff; border-radius: 5px; padding: 4px 10px; }
+  #sync-browse:hover, #sync-now:hover { background: #eef2f6; }
+  .sync-status { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 24px; margin-top: 2px; color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+  #sync-now { flex: none; padding: 1px 8px; color: var(--ink); }
+  #sync-message { display: flex; gap: 6px; margin-top: 8px; font-size: 12px; color: #8a4b00; }
+  #sync-message::before { content: "⚠"; flex: none; font-size: 15px; line-height: 1.1; color: #e08a00; }
+  #sync-name { width: fit-content; margin-top: 8px; font-weight: 600; cursor: default; }
+  #sync-hint { margin: 2px 0 0; }
+  #sync [hidden] { display: none; }
 
   /* Info card */
   #info { position: relative; background: var(--panel); border-radius: 10px; box-shadow: 0 2px 14px rgba(0, 0, 0, 0.18); padding: 12px 14px; }
@@ -275,7 +304,7 @@
     <div class="access-key"><span class="access buried"><i></i><i></i><i></i></span><span data-t="access_buried"></span></div>
   </div>
   <p class="hint" data-t="hint"></p>
-  <p class="version"><span>v1.0</span><span id="game-version"></span></p> <!-- keep the version in step with the git tag -->
+  <p class="version"><span>v1.1</span><span id="game-version"></span></p> <!-- keep the version in step with the git tag -->
 </aside>
 
 <div class="view-buttons">
@@ -284,6 +313,22 @@
 </div>
 <div id="compass" data-t-title="compassTip"><div class="needle">N</div></div>
 <div id="right">
+  <section class="card" id="sync">
+    <h3>Savegame Sync</h3>
+    <div class="sync-row">
+      <div class="sync-mode" role="radiogroup" aria-label="Savegame Sync">
+        <label><input type="radio" name="sync-mode" value="off">Off</label>
+        <label><input type="radio" name="sync-mode" value="manual">Manual</label>
+        <label><input type="radio" name="sync-mode" value="auto">Auto</label>
+      </div>
+      <button id="sync-browse">Browse</button>
+    </div>
+    <div id="sync-message" role="status" hidden></div>
+    <div id="sync-name"></div>
+    <p class="hint" id="sync-hint" data-t="syncPathHint"></p>
+    <div class="sync-status"><span id="sync-last"></span><button id="sync-now"></button></div>
+    <input type="file" id="sync-file" accept=".json" hidden>
+  </section>
   <div id="info" hidden></div>
   <section class="card" id="card-uplinks"></section>
   <section class="card" id="card-bonuses"></section>
@@ -316,6 +361,14 @@ const UI = {
     surroundRadius: "Umkreis", scrapLegend: "Schrott (Würfel: je größer, desto dichter)", buildingsLegend: "Gebäude",
     reward: "Jeder gibt {r}", rewardRam: "{n} RAM", rewardDiscs: "{n} Disketten", gameData: "Spieldaten", access: "Erreichbarkeit", access_free: "Frei erreichbar", access_covered: "Mit wenig Aufwand freizuräumen",
     access_buried: "Mit viel Aufwand freizuräumen", accessPieces: "ca. {n} Schrottteile wegzuräumen",
+    lastSync: "Letzter Sync", syncNow: "Sync", syncAllow: "Zugriff erlauben", syncBrowse: "Spielstand wählen (scrap-save-1.json bis -3.json)",
+    syncNoSave: "Kein Savegame gewählt", syncPathHint: "Browse kopiert den Ordnerpfad. Im Dialog: Strg+V, Enter.",
+    syncNeedsAccess: "Der Browser braucht wieder deine Erlaubnis für den Spielstand.",
+    syncNotSave: "Das ist kein Spielstand. Wähle scrap-save-1.json, -2 oder -3.", syncUnreadable: "Der Spielstand ist nicht lesbar.",
+    syncOtherWorld: "Der Spielstand passt nicht zur Version der Karte. Tresore wurden nicht abgeglichen.",
+    syncPickAgain: "Wähle das Savegame nach dem Neuladen der Webseite bitte erneut mit Browse.",
+    syncCantReread: "Dieser Browser kann die geänderte Datei nicht erneut lesen. Wähle sie mit Browse neu.",
+    syncGameStopped: "Das Spiel scheint nicht mehr zu laufen.",
   },
   en: {
     categories: "Categories", resetProgress: "Reset", resetProgressTitle: "Reset progress: clear all checkmarks",
@@ -335,6 +388,14 @@ const UI = {
     surroundRadius: "Radius", scrapLegend: "Scrap (bigger cube = denser)", buildingsLegend: "Buildings",
     reward: "Each gives {r}", rewardRam: "{n} RAM", rewardDiscs: "{n} floppy disks", gameData: "game data", access: "Reachability", access_free: "Freely reachable", access_covered: "Clearable with little effort",
     access_buried: "Clearable with a lot of effort", accessPieces: "about {n} scrap pieces to clear",
+    lastSync: "Last sync", syncNow: "Sync", syncAllow: "Allow access", syncBrowse: "Choose a savegame (scrap-save-1.json to -3.json)",
+    syncNoSave: "No savegame chosen", syncPathHint: "Browse copies the folder path. In the dialog: Ctrl+V, Enter.",
+    syncNeedsAccess: "The browser needs your permission for the savegame again.",
+    syncNotSave: "This is not a savegame. Choose scrap-save-1.json, -2 or -3.", syncUnreadable: "The savegame can't be read.",
+    syncOtherWorld: "The savegame doesn't match the map's version. Safes were not synced.",
+    syncPickAgain: "After reloading the website, please choose the savegame again with Browse.",
+    syncCantReread: "This browser can't read the changed file again. Choose it again with Browse.",
+    syncGameStopped: "Game doesn't seem to run anymore.",
   },
 };
 
@@ -365,6 +426,9 @@ function loadSettings() {
     veils: [], // ids of items whose surrounding scrap and buildings are shown
     radius: 20, // metres around those items
     cards: { uplinks: true, bonuses: false }, // expanded cards on the right
+    syncMode: "off", // savegame sync: off, manual or auto
+    saveName: null, // file name of the savegame last synced
+    lastSync: null, // time of the last sync (ms since 1970)
   };
   try {
     const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) || "{}");
@@ -1105,6 +1169,7 @@ function applyLanguage() {
   markers.forEach(renderMarkerText);
   renderPanel();
   renderInfo();
+  renderSync();
 }
 
 for (const button of document.querySelectorAll(".lang button")) {
@@ -1141,11 +1206,267 @@ radiusInput.addEventListener("input", () => {
   clearTimeout(radiusTimer);
   radiusTimer = setTimeout(updateSurroundings, 120); // rebuild once the slider rests
 });
+
+// ---------------------------------------------------------------- savegame sync
+
+const SAVE_FOLDER = String.raw`%USERPROFILE%\AppData\LocalLow\maisonbap\ScrapScrap`;
+const SYNC_INTERVAL_MS = 5000;
+const GAME_STOPPED_MS = 60000; // the game autosaves every 10 to 30 s, so it is probably closed after this long without a change
+
+/**
+ * Chrome and Edge hand out a file handle that can be stored, so the chosen file is still known when the
+ * page is opened again (the browser may ask for permission first). Elsewhere there is only the plain File
+ * from an <input>. Firefox reads its current content every time and keeps it over a reload, but not when
+ * the page is opened anew. Other browsers may refuse to read it again once the file has changed.
+ */
+const HAS_HANDLES = "showOpenFilePicker" in window;
+
+const sync = {
+  handle: null, // FileSystemFileHandle of the chosen savegame
+  allowed: false, // whether the browser lets us read the handle right now
+  file: null, // without handles: the chosen File
+  lastBytes: null, // content last synced, to notice changes
+  lastVersion: null, // with a handle: time and size of that content, saves reading an unchanged file
+  lastChange: 0, // when that content was synced
+  message: null, // text key of the problem to show
+  failures: 0, // failed reads in a row
+  busy: false,
+};
+
+/** The file handle outlives a reload in IndexedDB (localStorage only holds strings). */
+function handleStore(mode, action) {
+  return new Promise((resolve, reject) => {
+    const open = indexedDB.open("scrapmap", 1);
+    open.onupgradeneeded = () => open.result.createObjectStore("handles");
+    open.onerror = () => reject(open.error);
+    open.onsuccess = () => {
+      const transaction = open.result.transaction("handles", mode);
+      const request = action(transaction.objectStore("handles"));
+      transaction.oncomplete = () => { open.result.close(); resolve(request.result); };
+      transaction.onerror = () => { open.result.close(); reject(transaction.error); };
+    };
+  });
+}
+
+class NotASavegame extends Error {}
+
+/** Parse a savegame: JSON, usually gzip-compressed. */
+async function parseSavegame(bytes) {
+  const zipped = bytes[0] === 0x1f && bytes[1] === 0x8b;
+  const stream = new Blob([bytes]).stream();
+  const save = JSON.parse(await new Response(zipped ? stream.pipeThrough(new DecompressionStream("gzip")) : stream).text());
+  if (![save?.relics, save?.puzzles, save?.destroyedKeys].every(Array.isArray)) throw new NotASavegame();
+  return save;
+}
+
+const sameBytes = (a, b) => a?.length === b.length && a.every((byte, i) => byte === b[i]);
+
+/** The savegame's progress per category: the save keys of everything collected, solved or opened. */
+function savedProgress(save) {
+  const progress = { trinkets: new Set(save.relics), puzzles: new Set(save.puzzles) };
+  // Safes are pieces of the scrap world, numbered when the game was built: only compare the same build.
+  if (save.bakeHash === DATA.bakeHash) {
+    // Sorted keys of all destroyed pieces, each stored as the difference to the one before.
+    let key = 0;
+    progress.safes = new Set(save.destroyedKeys.map((step) => (key += step)));
+  }
+  return progress;
+}
+
+/** Take over the savegame's progress: checkmarks of the synced categories are set and removed to match it. */
+function applySavegame(save) {
+  const progress = savedProgress(save);
+  const found = new Set(settings.found);
+  for (const { item, category } of markers) {
+    if (item.saveKey == null || !progress[category.id]) continue;
+    if (progress[category.id].has(item.saveKey)) found.add(item.id);
+    else found.delete(item.id);
+  }
+  const changed = found.size !== settings.found.length || settings.found.some((id) => !found.has(id));
+  sync.message = progress.safes ? null : "syncOtherWorld";
+  settings.lastSync = Date.now();
+  if (changed) {
+    settings.found = [...found];
+    settings.pinned = settings.pinned.filter((id) => !found.has(id)); // a found to-do is done
+    if (selected && isFound(selected)) closeInfo();
+    updateVisibility();
+    renderPanel();
+  }
+  saveSettings();
+}
+
+/** Sync the chosen file. Automatic runs skip an unchanged file and only report repeated failures (the game may be writing). */
+async function syncFile({ automatic = false } = {}) {
+  if (sync.busy) return;
+  sync.busy = true;
+  let bytes = null;
+  try {
+    const file = sync.handle ? await sync.handle.getFile() : sync.file;
+    const version = sync.handle && `${file.lastModified} ${file.size}`; // a plain File keeps its old time and size
+    if (automatic && version && version === sync.lastVersion) return stopIfQuiet();
+    // stream() rather than arrayBuffer(): not limited to the size the file had when it was chosen.
+    bytes = new Uint8Array(await new Response(file.stream()).arrayBuffer());
+    if (automatic && sameBytes(sync.lastBytes, bytes)) return stopIfQuiet();
+    const save = await parseSavegame(bytes);
+    if (automatic && settings.syncMode !== "auto") return; // switched off while reading
+    settings.saveName = file.name;
+    applySavegame(save);
+    sync.lastBytes = bytes;
+    sync.lastVersion = version;
+    sync.lastChange = Date.now();
+    sync.failures = 0;
+  } catch (error) {
+    sync.failures += 1;
+    if (sync.handle && error.name === "NotAllowedError") sync.allowed = false;
+    else if (!automatic || sync.failures >= 3) {
+      if (error instanceof NotASavegame) sync.message = "syncNotSave";
+      else sync.message = sync.file && !bytes ? "syncCantReread" : "syncUnreadable";
+    }
+  } finally {
+    sync.busy = false;
+    renderSync();
+  }
+}
+
+/** The file is unchanged: once that lasts too long, the game is no longer running and Auto goes back to Manual. */
+function stopIfQuiet() {
+  if (settings.syncMode !== "auto" || Date.now() - sync.lastChange < GAME_STOPPED_MS) return;
+  sync.message = "syncGameStopped";
+  setSyncMode("manual");
+}
+
+/** Let the player choose a savegame and sync it right away. Returns false if nothing was chosen. */
+async function browseSavegame() {
+  // A web page can't name a folder to start in, only reopen the one of the last pick. So the first
+  // time the path goes to the clipboard, ready to be pasted into the dialog.
+  if (!settings.saveName) await navigator.clipboard?.writeText(SAVE_FOLDER).catch(() => { /* the path is on the page, too */ });
+  if (!HAS_HANDLES) {
+    const input = document.getElementById("sync-file");
+    input.value = ""; // so the same file can be picked again
+    const chosen = new Promise((resolve) => {
+      input.onchange = () => resolve(input.files[0]);
+      input.oncancel = () => resolve(null);
+    });
+    input.click();
+    const file = await chosen;
+    if (!file) return false;
+    sync.file = file;
+    if (settings.syncMode === "off") setSyncMode("manual");
+    await syncFile();
+    return true;
+  }
+  try {
+    [sync.handle] = await showOpenFilePicker({
+      id: "savegame", ...(sync.handle && { startIn: sync.handle }),
+      types: [{ description: "SCRAPSCRAP savegame", accept: { "application/json": [".json"] } }],
+    });
+  } catch (error) {
+    if (error.name !== "AbortError") throw error;
+    return false;
+  }
+  sync.allowed = true;
+  handleStore("readwrite", (store) => store.put(sync.handle, "savegame")).catch(() => { /* asks again next time */ });
+  if (settings.syncMode === "off") setSyncMode("manual");
+  await syncFile();
+  return true;
+}
+
+function setSyncMode(mode) {
+  settings.syncMode = mode;
+  saveSettings();
+  renderSync();
+}
+
+/** The slider moved. Manual and Auto need a savegame, so they ask for one first and go back to Off if there is none. */
+async function changeSyncMode(mode) {
+  if (sync.message === "syncGameStopped") sync.message = null;
+  setSyncMode(mode);
+  if (mode === "off") return;
+  if (!sync.handle && !sync.file) {
+    if (!(await browseSavegame())) setSyncMode("off");
+  } else if (mode === "auto" && await requestAccess()) {
+    await syncFile();
+  }
+}
+
+/** Ask the browser for access to the remembered file; only works right after a click. */
+async function requestAccess() {
+  if (!sync.handle) return true; // a plain File needs no permission
+  sync.allowed = (await sync.handle.requestPermission({ mode: "read" })) === "granted";
+  renderSync();
+  return sync.allowed;
+}
+
+/** Manual sync button; also gives access back after a restart of the browser. */
+async function syncNow() {
+  if (await requestAccess()) await syncFile();
+}
+
+function renderSync() {
+  const mode = settings.syncMode;
+  document.querySelector(".sync-mode").dataset.mode = mode;
+  for (const input of document.querySelectorAll(".sync-mode input")) {
+    input.checked = input.value === mode;
+  }
+  document.getElementById("sync-browse").title = t("syncBrowse");
+  const file = settings.saveName;
+  const slot = file?.match(/^scrap-save-(\d+)\.json$/)?.[1];
+  const name = document.getElementById("sync-name");
+  name.textContent = slot ? `Savegame ${slot}` : file ?? t("syncNoSave");
+  // The browser only tells us the file's name; the game's own files are always in this folder.
+  name.title = slot ? `${SAVE_FOLDER}\\${file}` : file ?? SAVE_FOLDER;
+  document.getElementById("sync-hint").hidden = Boolean(file);
+
+  const last = settings.lastSync
+    ? new Date(settings.lastSync).toLocaleString(settings.lang, { dateStyle: "medium", timeStyle: "medium" }) : "–";
+  document.getElementById("sync-last").textContent = `${t("lastSync")}: ${last}`;
+
+  const needsAccess = mode !== "off" && sync.handle && !sync.allowed;
+  const button = document.getElementById("sync-now");
+  button.textContent = t(needsAccess ? "syncAllow" : "syncNow");
+  button.hidden = !(mode === "manual" || needsAccess);
+  const message = document.getElementById("sync-message");
+  // When Off, only say why it was switched off.
+  const key = mode === "off" && sync.message !== "syncPickAgain" ? null : needsAccess ? "syncNeedsAccess" : sync.message;
+  message.textContent = key ? t(key) : "";
+  message.hidden = !key;
+}
+
+for (const input of document.querySelectorAll(".sync-mode input")) {
+  input.addEventListener("change", () => changeSyncMode(input.value));
+}
+document.getElementById("sync-browse").addEventListener("click", browseSavegame);
+document.getElementById("sync-now").addEventListener("click", syncNow);
+
+/** Pick up the savegame chosen in an earlier visit, as far as the browser still allows it. Without one, sync is off. */
+async function restoreSync() {
+  if (HAS_HANDLES) {
+    sync.handle = (await handleStore("readonly", (store) => store.get("savegame")).catch(() => null)) ?? null;
+    if (sync.handle) sync.allowed = (await sync.handle.queryPermission({ mode: "read" })) === "granted";
+  } else {
+    // Firefox fills form fields again after a reload, the chosen file included.
+    [sync.file = null] = document.getElementById("sync-file").files;
+  }
+  if (!sync.handle && !sync.file && settings.syncMode !== "off") {
+    sync.message = "syncPickAgain";
+    setSyncMode("off");
+  }
+  renderSync();
+  autoSync();
+}
+
+function autoSync() {
+  if (settings.syncMode === "auto" && (sync.file || (sync.handle && sync.allowed))) syncFile({ automatic: true });
+}
+
 updateVisibility();
 applyContours();
 applyNames();
 applyAccess();
 applyLanguage();
+window.addEventListener("pageshow", restoreSync, { once: true }); // form fields are only restored by then
+setInterval(autoSync, SYNC_INTERVAL_MS);
+document.addEventListener("visibilitychange", autoSync); // browsers slow down timers of hidden tabs
 
 // ---------------------------------------------------------------- compass and render loop
 

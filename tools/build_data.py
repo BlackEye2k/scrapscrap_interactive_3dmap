@@ -10,6 +10,9 @@ Reads the game install directly:
 - resources.assets: localization table (German and English names and bonus texts).
 - globalgamemanagers: the game's version, shown on the page.
 
+Trinkets, puzzle robots and safes also get a "saveKey": how the game's savegames refer to them, so the
+viewer can sync the progress.
+
 Positions are written relative to the hut, in metres, in Unity axes: [east, up, north].
 The viewer converts them to Three.js axes itself (north becomes -z).
 
@@ -109,10 +112,10 @@ def relic_texts(strings):
 # Safes are not scene objects: they are part of the baked scrap world, a ~17 MB MonoBehaviour
 # whose type tree is stripped. Each placed piece there holds a PPtr to its scrap definition
 # (int32 fileID = 0, int64 pathID) followed by position (3 floats), rotation (4) and scale (3).
-SAFE_DEFINITIONS = {
-    "SD_DiskSafe_Large": {"de": "Tresor (groß)", "en": "Safe (large)"},
-    "SD_DiskSafe_Small": {"de": "Tresor (klein)", "en": "Safe (small)"},
-}
+# The two sizes only differ in width and hold the same, so the viewer just says "safe"; the size
+# is exported in case a game update makes it matter.
+SAFE_DEFINITIONS = {"SD_DiskSafe_Large": "large", "SD_DiskSafe_Small": "small"}
+SAFE_NAME = {"de": "Tresor", "en": "Safe"}
 
 
 def puzzle_reward(env, puzzle_transform):
@@ -127,9 +130,7 @@ def puzzle_reward(env, puzzle_transform):
               if o.type.name == "MonoBehaviour" and o.assets_file.name.endswith("sharedassets2.assets")
               and mono_name(o) in ("Actor_Ram", "Actor_Floppy")}
     counts = {}
-    for component in puzzle_transform.m_GameObject.read().m_Component:
-        pointer = component.component if hasattr(component, "component") else component
-        obj = scene.objects[pointer.m_PathID]
+    for obj in component_objects(puzzle_transform):
         if obj.type.name != "MonoBehaviour":
             continue
         raw = obj.get_raw_data()
@@ -150,6 +151,22 @@ def mono_name(obj):
     raw = obj.get_raw_data()
     length = struct.unpack_from("<i", raw, 28)[0]
     return raw[32:32 + length].decode("utf-8", "replace") if 0 < length < 256 else ""
+
+
+def save_guid(objects, what):
+    """The GUID the savegame lists a trinket or puzzle robot by: the one length-prefixed 32-digit hex string."""
+    found = {match.decode("ascii") for obj in objects if obj.type.name == "MonoBehaviour"
+             for match in re.findall(rb"\x20\0\0\0([0-9a-f]{32})", obj.get_raw_data())}
+    if len(found) != 1:
+        raise ValueError(f"{what}: expected one GUID, found {len(found)}")
+    return found.pop()
+
+
+def component_objects(transform):
+    """The components on a transform's GameObject, unparsed."""
+    components = transform.m_GameObject.read().m_Component
+    pointers = [c.component if hasattr(c, "component") else c for c in components]
+    return [transform.assets_file.objects[p.m_PathID] for p in pointers]
 
 
 def quaternion_matrices(q):
@@ -203,6 +220,15 @@ class ScrapWorld:
         values = floats[starts[:, None] + np.arange(3, 13)].astype(np.float64)
         real = np.abs(np.linalg.norm(values[:, 3:7], axis=1) - 1) < 1e-3
         starts, values = starts[real], values[real]
+
+        # The savegame names a piece by its section of the bake (1, 2, ...; high 32 bits) and the number stored
+        # in the last word of its 17-word record. A gap between records starts the next section.
+        section = 1 + np.concatenate([[0], np.cumsum(np.diff(starts) != 17)])
+        self.save_key = (section.astype(np.int64) << 32) | (words[starts + 16].astype(np.int64) & 0xFFFFFFFF)
+
+        # Bake hash: after the 28-byte header, the padded name and a version number. Savegames repeat it.
+        name_length = int(words[7])
+        self.bake_hash = int(words[8 + (name_length + 3) // 4 + 1])
 
         definition = path_ids[starts]
         self.name = np.array([names[d] for d in definition])
@@ -459,6 +485,9 @@ def main(data_dir):
             **extra,
         }
 
+    relic_assets = {mono_name(o): o for o in env.objects
+                    if o.type.name == "MonoBehaviour" and o.assets_file.name.endswith("sharedassets2.assets")
+                    and mono_name(o).startswith("ActorRelic_")}
     trinkets = []
     for path in by_path:
         if path.startswith("Level/Relic/ActorRelic_"):
@@ -466,6 +495,7 @@ def main(data_dir):
             bonus = PRESS_BONUS if relic_id.startswith("ActorRelic_PressSpeed") else {
                 lang: text.rstrip(".") for lang, text in relics[(relic_id, "_bonus")].items()}
             trinkets.append(item(relics[(relic_id, "_displayName")], world(path), id=relic_id, bonus=bonus,
+                                 saveKey=save_guid([relic_assets[relic_id]], relic_id),
                                  access=reachability(scrap, world(path), below_terrain)))
     trinkets.sort(key=lambda t: t["distance"])  # numbering matches the PDF checklist
     for number, t in enumerate(trinkets, 1):
@@ -478,6 +508,7 @@ def main(data_dir):
             name = split_camel(path.split("Puzzle_")[1].removesuffix("Puzzle"))
             puzzle_rewards.append(puzzle_reward(env, by_path[path]))
             puzzles.append(item({"de": name, "en": name}, world(path), id=path.rsplit("/", 1)[1],
+                                saveKey=save_guid(component_objects(by_path[path]), name),
                                 access=reachability(scrap, world(path), below_terrain)))
     puzzles.sort(key=lambda p: p["distance"])
 
@@ -496,7 +527,9 @@ def main(data_dir):
     for piece, kind in scrap.safes():
         pos = scrap.pos[piece]
         # Measured from the middle of the safe's box: its pivot sits on the bottom face.
-        safes.append(item(dict(SAFE_DEFINITIONS[kind]), pos, id=f"{kind}_{round(pos[0])}_{round(pos[2])}",
+        safes.append(item(dict(SAFE_NAME), pos, id=f"{kind}_{round(pos[0])}_{round(pos[2])}",
+                          size=SAFE_DEFINITIONS[kind],
+                          saveKey=int(scrap.save_key[piece]),
                           access=reachability(scrap, scrap.center[piece], below_terrain, skip=piece)))
     safes.sort(key=lambda s: s["distance"])
 
@@ -513,6 +546,7 @@ def main(data_dir):
     data = {
         "source": "SCRAPSCRAP game files: level2, sharedassets2.assets, resources.assets",
         "gameVersion": game_version(data_dir),
+        "bakeHash": scrap.bake_hash,  # tells whether a savegame's piece keys (safes) fit this data
         "scrap": scrap_grid(scrap, hut, ~is_building & ~is_safe),
         "buildings": buildings(scrap, hut, is_building),
         "terrain": {
@@ -532,7 +566,7 @@ def main(data_dir):
              "single": puzzle_robot, "on": True, "surroundings": True, "items": puzzles,
              "reward": dict(zip(("ram", "discs"), puzzle_reward_all)) if puzzle_reward_all else None},
             {"id": "safes", "name": {"de": "Tresore", "en": "Safes"},
-             "single": {"de": "Tresor", "en": "Safe"}, "on": True, "surroundings": True, "items": safes},
+             "single": SAFE_NAME, "on": True, "surroundings": True, "items": safes},
             {"id": "cranes", "name": {"de": "Kräne", "en": "Cranes"}, "single": crane, "on": True, "items": cranes},
             {"id": "base", "name": {"de": "Basis-Maschinen", "en": "Base machines"},
              "single": {"de": "Basis", "en": "Base"}, "on": False, "items": base},

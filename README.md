@@ -6,6 +6,7 @@ Interactive 3D map for the game SCRAPSCRAP, running in the browser (German/Engli
 
 - **Locations:** trinkets, puzzle robots, safes, cranes and base machines on the game's real terrain, by category with direction and distance.
 - **Progress:** tick off what you have found and pin what matters to you. Both are saved in your browser.
+- **Savegame Sync:** take over collected trinkets, solved puzzle robots and opened safes from your savegame, once or automatically while you play.
 - **Reachability:** an optional traffic light shows how much scrap is in the way.
 - **Surroundings:** optionally show the scrap and buildings within 10–100 m, per item or per category.
 - **Info:** satellite uplinks and trinket bonuses at a glance.
@@ -14,6 +15,22 @@ Interactive 3D map for the game SCRAPSCRAP, running in the browser (German/Engli
 
 - **Locally:** double-click `index.html`. Three.js is loaded from a CDN (jsDelivr), so you need an internet connection.
 - **Hosting:** put `index.html` and `data.js` on any static web host (e.g. GitHub Pages). There is no build step.
+
+## Savegame Sync
+
+Click *Browse* at the top right and choose your savegame, `scrap-save-1.json`, `-2` or `-3` (one per slot), from:
+
+```text
+%USERPROFILE%\AppData\LocalLow\maisonbap\ScrapScrap
+```
+
+A web page can't open this folder by itself. *Browse* therefore copies the path the first time: press Ctrl+V and Enter in the file dialog. From then on the dialog starts there.
+
+- **Off:** no sync, you tick everything off yourself.
+- **Manual:** syncs when you choose a file or click *Sync*.
+- **Auto:** checks every 5 seconds whether the game has saved, and then syncs. After a minute without a new save it assumes the game is closed and goes back to *Manual*. Works in Firefox, Chrome and Edge. After reopening the page, you may have to allow access again (Chrome, Edge) or choose the file again (Firefox).
+
+The savegame wins: checkmarks for trinkets, puzzle robots and safes are set and removed to match it. The file is only read, never changed or uploaded.
 
 ## Regenerating the data (e.g. after a game update)
 
@@ -64,6 +81,7 @@ Interaktive 3D-Karte zum Spiel SCRAPSCRAP, läuft im Browser (Deutsch/Englisch):
 
 - **Fundorte:** Trinkets, Rätselroboter, Tresore, Kräne und Basis-Maschinen auf dem echten Gelände des Spiels, nach Kategorien mit Richtung und Entfernung.
 - **Fortschritt:** Gefundenes abhaken und Wichtiges anpinnen. Beides wird im Browser gespeichert.
+- **Savegame Sync:** eingesammelte Trinkets, gelöste Rätselroboter und geöffnete Tresore aus dem Spielstand übernehmen, einmalig oder automatisch beim Spielen.
 - **Erreichbarkeit:** Eine einblendbare Ampel zeigt, wie viel Schrott im Weg liegt.
 - **Umgebung:** Schrott und Gebäude im Umkreis von 10–100 m einblenden, pro Objekt oder pro Kategorie.
 - **Infos:** Satelliten-Uplinks und Trinket-Boni auf einen Blick.
@@ -72,6 +90,22 @@ Interaktive 3D-Karte zum Spiel SCRAPSCRAP, läuft im Browser (Deutsch/Englisch):
 
 - **Lokal:** `index.html` doppelklicken. Three.js kommt aus dem CDN (jsDelivr), dafür ist eine Internetverbindung nötig.
 - **Hosten:** `index.html` und `data.js` auf einen beliebigen statischen Webspace legen (z. B. GitHub Pages). Kein Build-Schritt.
+
+## Savegame Sync
+
+Oben rechts auf *Browse* klicken und den Spielstand wählen, `scrap-save-1.json`, `-2` oder `-3` (einer pro Slot), aus:
+
+```text
+%USERPROFILE%\AppData\LocalLow\maisonbap\ScrapScrap
+```
+
+Eine Webseite kann diesen Ordner nicht selbst öffnen. *Browse* kopiert deshalb beim ersten Mal den Pfad: im Dateidialog Strg+V und Enter drücken. Danach startet der Dialog dort.
+
+- **Off:** kein Abgleich, du hakst alles selbst ab.
+- **Manual:** gleicht ab, wenn du eine Datei wählst oder auf *Sync* klickst.
+- **Auto:** prüft alle 5 Sekunden, ob das Spiel gespeichert hat, und gleicht dann ab. Speichert das Spiel eine Minute lang nicht, gilt es als beendet und der Regler springt zurück auf *Manual*. Läuft in Firefox, Chrome und Edge. Nach dem erneuten Öffnen der Seite musst du eventuell den Zugriff wieder erlauben (Chrome, Edge) oder die Datei neu wählen (Firefox).
+
+Der Spielstand gilt: Haken bei Trinkets, Rätselrobotern und Tresoren werden passend dazu gesetzt und entfernt. Die Datei wird nur gelesen, nie verändert oder hochgeladen.
 
 ## Daten neu erzeugen (z. B. nach einem Spiel-Update)
 
