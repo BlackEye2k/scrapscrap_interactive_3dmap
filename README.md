@@ -28,7 +28,7 @@ A web page can't open this folder by itself. *Browse* therefore copies the path 
 
 - **Off:** no sync, you tick everything off yourself.
 - **Manual:** syncs when you choose a file or click *Sync*.
-- **Auto:** checks every 5 seconds whether the game has saved, and then syncs. After a minute without a new save it assumes the game is closed and goes back to *Manual*. Works in Firefox, Chrome and Edge. After reopening the page, you may have to allow access again (Chrome, Edge) or choose the file again (Firefox).
+- **Auto:** checks every 5 seconds whether the game has saved, and then syncs. After 10 minutes without a new save it assumes the game is closed and goes back to *Manual*. Works in Firefox, Chrome and Edge. After reopening the page, you may have to allow access again (Chrome, Edge) or choose the file again (Firefox).
 
 The savegame wins: checkmarks for trinkets, puzzle robots and safes are set and removed to match it. The file is only read, never changed or uploaded.
 
@@ -103,7 +103,7 @@ Eine Webseite kann diesen Ordner nicht selbst öffnen. *Browse* kopiert deshalb 
 
 - **Off:** kein Abgleich, du hakst alles selbst ab.
 - **Manual:** gleicht ab, wenn du eine Datei wählst oder auf *Sync* klickst.
-- **Auto:** prüft alle 5 Sekunden, ob das Spiel gespeichert hat, und gleicht dann ab. Speichert das Spiel eine Minute lang nicht, gilt es als beendet und der Regler springt zurück auf *Manual*. Läuft in Firefox, Chrome und Edge. Nach dem erneuten Öffnen der Seite musst du eventuell den Zugriff wieder erlauben (Chrome, Edge) oder die Datei neu wählen (Firefox).
+- **Auto:** prüft alle 5 Sekunden, ob das Spiel gespeichert hat, und gleicht dann ab. Speichert das Spiel 10 Minuten lang nicht, gilt es als beendet und der Regler springt zurück auf *Manual*. Läuft in Firefox, Chrome und Edge. Nach dem erneuten Öffnen der Seite musst du eventuell den Zugriff wieder erlauben (Chrome, Edge) oder die Datei neu wählen (Firefox).
 
 Der Spielstand gilt: Haken bei Trinkets, Rätselrobotern und Tresoren werden passend dazu gesetzt und entfernt. Die Datei wird nur gelesen, nie verändert oder hochgeladen.
 

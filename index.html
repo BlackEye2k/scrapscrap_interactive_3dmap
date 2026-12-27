@@ -304,7 +304,7 @@
     <div class="access-key"><span class="access buried"><i></i><i></i><i></i></span><span data-t="access_buried"></span></div>
   </div>
   <p class="hint" data-t="hint"></p>
-  <p class="version"><span>v1.1</span><span id="game-version"></span></p> <!-- keep the version in step with the git tag -->
+  <p class="version"><span>v1.1.1</span><span id="game-version"></span></p> <!-- keep the version in step with the git tag -->
 </aside>
 
 <div class="view-buttons">
@@ -1211,7 +1211,8 @@ radiusInput.addEventListener("input", () => {
 
 const SAVE_FOLDER = String.raw`%USERPROFILE%\AppData\LocalLow\maisonbap\ScrapScrap`;
 const SYNC_INTERVAL_MS = 5000;
-const GAME_STOPPED_MS = 60000; // the game autosaves every 10 to 30 s, so it is probably closed after this long without a change
+// The game does not save on a fixed schedule: gaps of more than two minutes are normal while it is running.
+const GAME_STOPPED_MS = 10 * 60 * 1000;
 
 /**
  * Chrome and Edge hand out a file handle that can be stored, so the chosen file is still known when the
